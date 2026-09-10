@@ -1,0 +1,43 @@
+# docker compose --env-file .env.example -f docker-compose-example.yml up
+
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.example
+    container_name: api_crypto_example
+    restart: unless-stopped
+    ports:
+      - "${PORT}:${PORT}"
+    env_file:
+      - .env.example
+    environment:
+      DATABASE_URL: ${DOCKER_DATABASE_URL}
+      REDIS_URL: ${DOCKER_REDIS_URL}
+      MLDSA_SECRET_KEY_PATH: /run/secrets/mldsa_secret_key
+      MLDSA_PUBLIC_KEY_PATH: /run/secrets/mldsa_public_key
+      MLKEM_SECRET_KEY_PATH: /run/secrets/mlkem_secret_key
+      MLKEM_PUBLIC_KEY_PATH: /run/secrets/mlkem_public_key
+    secrets:
+      - mldsa_secret_key
+      - mldsa_public_key
+      - mlkem_secret_key
+      - mlkem_public_key
+    volumes:
+      - .:/app
+    networks:
+      - saas-network
+
+secrets:
+  mldsa_secret_key:
+    file: ./src/security/keys/mldsa_secret_key.bin
+  mldsa_public_key:
+    file: ./src/security/keys/mldsa_public_key.bin
+  mlkem_secret_key:
+    file: ./src/security/keys/mlkem_secret_key.bin
+  mlkem_public_key:
+    file: ./src/security/keys/mlkem_public_key.bin
+
+networks:
+  saas-network:
+    external: true

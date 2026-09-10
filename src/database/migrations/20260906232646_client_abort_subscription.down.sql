@@ -1,0 +1,1 @@
+DROP TABLE IF EXISTS client_abort_subscription;

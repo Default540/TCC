@@ -1,0 +1,8 @@
+[alias]
+
+migrate-rev = "sqlx migrate revert --source src/database/migrations"
+db-reset = "sqlx database reset --source src/database/migrations -y"
+migrate-add = "sqlx migrate add --source src/database/migrations"
+db-prepare  = "sqlx prepare"
+migrate = "sqlx migrate run --source src/database/migrations"
+tests = "test -- --nocapture"

@@ -1,0 +1,46 @@
+# ── BUILD & RUN (Modo Otimizado) ──────────────────────────────────────
+FROM rust:1-slim AS builder
+
+WORKDIR /app
+
+# 1. Instala dependências do sistema e curl/tar para o binstall
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    pkg-config \
+    libssl-dev \
+    cmake \
+    clang \
+    libclang-dev \
+    gcc \
+    g++ \
+    make \
+    curl \
+    && rm -rf /var/lib/apt/lists/*
+
+# 2. Instala o cargo-binstall para baixar o sqlx-cli pronto (evita compilar do zero)
+RUN curl -L --proto '=https' --tlsv1.2 -sSf https://raw.githubusercontent.com/cargo-bins/cargo-binstall/main/install-from-gh-release-via-binstall.sh | bash && \
+    cargo binstall --no-confirm sqlx-cli --no-default-features --features postgres
+
+# 3. Copia arquivos de configuração e metadados
+COPY .cargo ./.cargo
+COPY Cargo.toml Cargo.lock ./
+COPY .sqlx ./.sqlx
+
+# 4. Ativa o SQLX_OFFLINE
+ENV SQLX_OFFLINE=true
+
+# 5. Prepara o esqueleto para cachear as dependências do SEU projeto
+RUN mkdir -p src/bin && \
+    echo "fn main() {}" > src/main.rs && \
+    echo "fn main() {}" > src/bin/generate_keys.rs
+
+# 6. Compila apenas as dependências (mantém o cache rápido)
+RUN cargo build --release
+RUN rm -rf src
+
+# 7. Copia o código real e instala o binário final em uma única etapa
+COPY src ./src
+COPY .env.example ./
+RUN cargo install --path .
+
+# 8. Execução
+CMD ["sh", "-c", "cargo migrate && cargo run"]

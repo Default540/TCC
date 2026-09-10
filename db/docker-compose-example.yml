@@ -1,0 +1,57 @@
+#docker compose -f db/docker-compose-example.yml --env-file .env.example up -d
+services:
+
+  postgres-saas:
+    image: postgres:17-alpine
+    container_name: api_crypto_postgres_example
+    environment:
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: ${DB_NAME}
+    ports:
+      - "${DB_PORT:-5432}:5432"
+    volumes:
+      - postgres_example_data:/var/lib/postgresql/data
+    networks:
+      - saas-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER} -d ${DB_NAME}"]
+      interval: 3s
+      timeout: 3s
+      retries: 5
+
+  redis-saas:
+    image: redis:7.2-alpine
+    container_name: api_crypto_redis_example
+    env_file:
+      - ../.env.example
+    command: >
+      redis-server
+      --appendonly yes
+      --requirepass ${REDIS_PASSWORD}
+    ports:
+      - "${REDIS_PORT}:6379"
+    environment:
+      - NODE_ENV=${APP_ENV}
+    volumes:
+      - redis_example_data:/data
+    restart: always
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD}", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - saas-network
+
+volumes:
+  postgres_example_data:
+    driver: local
+  redis_example_data:
+    driver: local
+
+networks:
+  saas-network:
+    name: saas-network
+    driver: bridge

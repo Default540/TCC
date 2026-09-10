@@ -1,0 +1,14 @@
+CREATE TYPE client_status AS ENUM ('ACTIVE', 'DISABLED');
+
+CREATE TABLE IF NOT EXISTS clients (
+    id VARCHAR(255) PRIMARY KEY,
+    cnpj VARCHAR(14) UNIQUE NOT NULL,
+    name VARCHAR(255) NOT NULL,
+    password TEXT NOT NULL,
+    public_key BYTEA NOT NULL,
+    secret_key BYTEA NOT NULL,
+    status VARCHAR(50) NOT NULL DEFAULT client_status('DISABLED'),
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_clients_cnpj ON clients(cnpj);
