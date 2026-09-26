@@ -10,7 +10,7 @@ pub async fn test_encrypt_password_invalid_body_fail() {
     let base_url = spawn_app().await;
     let client = Client::new();
 
-    let jwt = create_actived_and_subscripted_account(None, "SenhaForte123!", base_url.clone()).await;
+    let jwt = create_actived_and_subscripted_account(None, None, "SenhaForte123!", base_url.clone()).await;
     let token = jwt["token"]
         .as_str()
         .expect("Token não encontrado na resposta de login");
@@ -40,7 +40,7 @@ pub async fn test_encrypt_password_success() {
     let base_url = spawn_app().await;
     let client = Client::new();
 
-    let jwt = create_actived_and_subscripted_account(None, "SenhaForte123!", base_url.clone()).await;
+    let jwt = create_actived_and_subscripted_account(None, None, "SenhaForte123!", base_url.clone()).await;
     let token = jwt["token"]
         .as_str()
         .expect("Token não encontrado na resposta de login");

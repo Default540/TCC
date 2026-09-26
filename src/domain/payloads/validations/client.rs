@@ -1,5 +1,7 @@
 use validator::ValidationError;
 
+use crate::domain::payloads::req::LoginRequest;
+
 pub fn validate_password(password: &str) -> Result<(), ValidationError> {
     if password.chars().count() < 8 {
         return Err(ValidationError::new("password_too_short")
@@ -20,7 +22,7 @@ pub fn validate_password(password: &str) -> Result<(), ValidationError> {
     }
 }
 
-pub fn is_valid_cnpj(cnpj: &str) -> Result<(), ValidationError> {
+pub fn validate_cnpj(cnpj: &str) -> Result<(), ValidationError> {
     let digits: Vec<u32> = cnpj.chars().filter_map(|c| c.to_digit(10)).collect();
 
     if digits.len() != 14 {
@@ -52,9 +54,50 @@ pub fn is_valid_cnpj(cnpj: &str) -> Result<(), ValidationError> {
     Ok(())
 }
 
+pub fn validate_email(email: &str) -> Result<(), ValidationError>{
+    if email.is_empty(){
+        return Err(ValidationError::new("email_empty").with_message("Email não pode estar vazio".into()))
+    }
+
+    if email.len() > 254 {
+        return Err(ValidationError::new("email_too_long").with_message("O e-mail excede o limite máximo de 254 caracteres".into()))
+    }
+
+    let parts: Vec<&str> = email.split('@').collect();
+    if parts.len() != 2 {
+        return Err(ValidationError::new("email_invalid_format").with_message("Formato de e-mail inválido.".into()))
+    }
+
+    let local = parts[0];
+    let domain = parts[1];
+
+    if local.is_empty() || domain.is_empty() {
+        return Err(ValidationError::new("email_invalid_format").with_message("A parte local ou o domínio não podem estar vazios.".into()))
+    }
+
+    if !domain.contains('.') || domain.starts_with('.') || domain.ends_with('.') {
+        return Err(ValidationError::new("email_invalid_domain").with_message("Domínio do e-mail inválido.".into()));
+    }
+
+    if email.chars().any(|c| c.is_whitespace()) {
+        return Err(ValidationError::new("email_whitespace").with_message("O e-mail não pode conter espaços em branco.".into()))
+    }
+
+    Ok(())
+
+}
+
 pub fn validate_keys(keys: &&(String, String)) -> Result<(), ValidationError> {
     if keys.0.is_empty() || keys.1.is_empty() {
         return Err(ValidationError::new("As chaves não podem estar vazias"));
+    }
+    Ok(())
+}
+
+pub fn validate_login(data: &LoginRequest) -> Result<(), ValidationError> {
+    if data.cnpj.is_none() && data.email.is_none() {
+        return Err(ValidationError::new("cnpj_or_email_required")
+            .with_message("Informe ao menos o CNPJ ou o E-mail para realizar o login.".into()));
     }
     Ok(())
 }

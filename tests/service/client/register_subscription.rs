@@ -13,7 +13,7 @@ async fn test_register_subscription_success() {
 
     let password = "SenhaForte123!";
 
-    let body = create_actived_account(None, password, base_url.clone()).await;
+    let body = create_actived_account(None, None, password, base_url.clone()).await;
     let token = body["token"].as_str().unwrap_or_default(); 
   
     let subscription_payload = serde_json::json!({
@@ -46,7 +46,7 @@ async fn test_register_subscription_invalid_payload_fail() {
     let client = Client::new();
 
     let password = "SenhaForte123!";
-    let account = create_actived_account(None, password, base_url.clone()).await;
+    let account = create_actived_account(None, None, password, base_url.clone()).await;
     let token = account["token"].as_str().unwrap_or_default();
 
     let invalid_subscription_payload = serde_json::json!({

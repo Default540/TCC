@@ -8,6 +8,7 @@ pub struct Client {
     pub id: String,
     pub cnpj: String,
     pub name: String,
+    pub email: String,
     pub password: String,
     pub public_key: Vec<u8>,
     pub secret_key: Vec<u8>,

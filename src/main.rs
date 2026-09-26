@@ -21,7 +21,7 @@ async fn main() {
 
     rustls::crypto::aws_lc_rs::default_provider()
         .install_default()
-        .expect("Falha ao instalar o provedor pos quantico");
+        .expect("Falha ao instalar o provedor aws-lc-rs (com suporte a X25519MLKEM768) para TLS");
 
     dotenvy::dotenv().ok();
 

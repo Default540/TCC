@@ -13,6 +13,7 @@ async fn test_register_fail() {
         .post(&format!("{}/register", base_url))
         .json(&serde_json::json!({
             "cnpj": "12345678901234",
+            "email": "emailtest1@test.com",
             "name": "Empresa Teste",
             "password": "senhafraca"
         }))
@@ -42,6 +43,7 @@ async fn test_register_success_formated() {
         .json(&serde_json::json!({
             "cnpj": "78.426.823/0001-70",
             "name": "Empresa Teste",
+            "email": "emailtest2@test.com",
             "password": "SenhaForte123!"
         }))
         .send()
@@ -76,6 +78,7 @@ async fn test_register_success_unformated() {
         .json(&serde_json::json!({
             "cnpj": "51334792000171",
             "name": "Empresa Teste",
+            "email": "emailtest3@test.com",
             "password": "SenhaForte123!"
         }))
         .send()

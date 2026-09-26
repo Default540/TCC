@@ -13,9 +13,7 @@ pub fn client_subscription_datetime_validator(
     let is_expires_before_or_equal_start = req.expires_at <= req.starts_at;
 
     if is_start_before_now || is_expires_before_or_equal_now || is_expires_before_or_equal_start {
-        let mut err = ValidationError::new("Datetime Error");
-        err.message = Some("Datas invalidas".into());
-        return Err(err);
+        return Err(ValidationError::new("Datetime Error").with_message("Datas invalidas".into()))
     }
 
     Ok(())
@@ -30,9 +28,7 @@ pub fn client_extend_subscription_datetime_validator(
     
 
     if is_expires_before_or_equal_now {
-        let mut err = ValidationError::new("Datetime Error");
-        err.message = Some("Datas invalidas".into());
-        return Err(err);
+        return Err(ValidationError::new("Datetime Error").with_message("Datas invalidas".into()))
     }
 
     Ok(())

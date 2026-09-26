@@ -1,6 +1,5 @@
 use crate::{
-    database::repository::entities::client_entity::Client as ClientEntity,
-    domain::models::client_model::Client as ClientModel, utils::jwt,
+    database::repository::{entities::client_entity::Client as ClientEntity, repos::error::RepoError}, domain::models::client_model::Client as ClientModel, utils::jwt,
 };
 use chrono::{DateTime, Utc};
 use redis::{AsyncCommands, aio::MultiplexedConnection};
@@ -11,21 +10,19 @@ const SEVEN_DAYS_AT_SECONDS: u64 = 7 * 24 * 60 * 60;
 pub async fn find(
     mut connection: MultiplexedConnection,
     uuid: &str,
-) -> Result<Option<ClientEntity>, String> {
+) -> Result<Option<ClientEntity>, RepoError> {
     let key = format!("client:{}", uuid);
 
     let client_data = connection
         .get::<_, Option<String>>(&key)
-        .await
-        .map_err(|e| format!("Erro no GET Cliente Dados: {}", e))?;
+        .await?;
 
     let client_data = match client_data {
         Some(data) => data,
         None => return Ok(None),
     };
 
-    let client: ClientEntity = serde_json::from_str(&client_data)
-        .map_err(|e| format!("Erro ao processar dados do cliente: {}", e))?;
+    let client: ClientEntity = serde_json::from_str(&client_data)?;
 
     refresh_cache_ttl(connection.clone(), SEVEN_DAYS_AT_SECONDS, &key).await?;
     refresh_cache_ttl(
@@ -41,7 +38,7 @@ pub async fn find(
 pub async fn find_by_cnpj(
     connection: MultiplexedConnection,
     cnpj: &str,
-) -> Result<Option<ClientEntity>, String> {
+) -> Result<Option<ClientEntity>, RepoError> {
     let uuid = find_id_by_cnpj(connection.clone(), cnpj).await?;
 
     match uuid {
@@ -58,11 +55,10 @@ pub async fn find_by_cnpj(
 pub async fn find_id_by_cnpj(
     mut connection: MultiplexedConnection,
     cnpj: &str,
-) -> Result<Option<String>, String> {
+) -> Result<Option<String>, RepoError> {
     let uuid: Option<String> = connection
         .get(format!("client:cnpj:{}", cnpj))
-        .await
-        .map_err(|e| format!("Erro no GET CNPJ: {}", e))?;
+        .await?;
 
     let uuid = match uuid {
         Some(id) => id,
@@ -75,19 +71,18 @@ pub async fn find_id_by_cnpj(
 pub async fn find_subscription_datetime(
     mut connection: MultiplexedConnection,
     client_id: &str,
-) -> Result<Option<DateTime<Utc>>, String> {
+) -> Result<Option<DateTime<Utc>>, RepoError> {
     let final_time_path = format!("client:subscription-final-datetime:{}", client_id);
 
     let result: Option<i64> = redis::cmd("GET")
         .arg(&final_time_path)
         .query_async(&mut connection)
-        .await
-        .map_err(|err| format!("Erro de I/O no Redis: {}", err))?;
+        .await?;
 
     match result {
         Some(timestamp) => {
             let datetime = DateTime::from_timestamp(timestamp, 0)
-                .ok_or_else(|| "Timestamp inválido no Redis".to_string())?
+                .ok_or(RepoError::Other(format!("Timestamp inválido")))?
                 .with_timezone(&Utc);
 
             refresh_cache_ttl(connection, SEVEN_DAYS_AT_SECONDS, &final_time_path).await?;
@@ -101,21 +96,19 @@ pub async fn find_id_and_consume_refresh_token(
     mut connection: MultiplexedConnection,
     client_id: &str,
     refresh_token: &str,
-) -> Result<Option<String>, String> {
+) -> Result<Option<String>, RepoError> {
     let token_key = format!("client:refresh-token:{}", refresh_token);
     let index_key = format!("client:sessions:{}", client_id);
 
     let stored_client_id: Option<String> = redis::cmd("GETDEL")
         .arg(&token_key)
         .query_async(&mut connection)
-        .await
-        .map_err(|e| format!("Erro ao consumir refresh token: {}", e))?;
+        .await?;
 
     if stored_client_id.is_some() {
         let _: () = connection
             .srem(&index_key, refresh_token)
-            .await
-            .map_err(|e| format!("Erro ao limpar índice de sessões: {}", e))?;
+            .await?;
     }
 
     Ok(stored_client_id)
@@ -124,13 +117,12 @@ pub async fn find_id_and_consume_refresh_token(
 pub async fn find_blocked_time(
     mut connection: MultiplexedConnection,
     client_id: &str,
-) -> Result<Option<i64>, String> {
+) -> Result<Option<i64>, RepoError> {
     let key = format!("client:blocklist:{}", client_id);
 
     let value: Option<String> = connection
         .get(key)
-        .await
-        .map_err(|e| format!("Erro ao verificar blocklist: {}", e))?;
+        .await?;
 
     Ok(value.and_then(|v| v.parse::<i64>().ok()))
 }
@@ -139,14 +131,13 @@ pub async fn find_blocked_time(
 pub async fn find_request_use_limite(
     mut connection: MultiplexedConnection, 
     client_id: &str
-) -> Result<u8, String> {
+) -> Result<u8, RepoError> {
     let key = format!("client:requests:{}", client_id);
 
     let count = redis::cmd("INCR")
         .arg(&key)
         .query_async(&mut connection)
-        .await
-        .map_err(|e| e.to_string())?;
+        .await?;
 
     if count == 1 {
         refresh_cache_ttl(connection, SEVEN_DAYS_AT_SECONDS, &key).await?;
@@ -155,15 +146,14 @@ pub async fn find_request_use_limite(
     Ok(count)
 }
 
-async fn save(mut connection: MultiplexedConnection, client: &ClientModel) -> Result<(), String> {
+async fn save(mut connection: MultiplexedConnection, client: &ClientModel) -> Result<(), RepoError> {
     let client_json =
-        serde_json::to_string(client).map_err(|err| format!("Erro ao gerar Json: {}", err))?;
+        serde_json::to_string(client)?;
 
     let uuid_key = format!("client:{}", client.id);
     let _: () = connection
         .set_ex(&uuid_key, client_json, SEVEN_DAYS_AT_SECONDS)
-        .await
-        .map_err(|err| format!("Erro ao salvar dados do cliente no Redis: {}", err))?;
+        .await?;
 
     Ok(())
 }
@@ -172,12 +162,11 @@ async fn save_cnpj(
     mut connection: MultiplexedConnection,
     client_id: &str,
     cnpj: &str,
-) -> Result<(), String> {
+) -> Result<(), RepoError> {
     let cnpj_key = format!("client:cnpj:{}", &cnpj);
     let _: () = connection
         .set_ex(&cnpj_key, client_id, SEVEN_DAYS_AT_SECONDS)
-        .await
-        .map_err(|err| format!("Erro ao criar índice de CNPJ no Redis: {}", err))?;
+        .await?;
 
     Ok(())
 }
@@ -185,7 +174,7 @@ async fn save_cnpj(
 pub async fn save_client_and_cnpj(
     connection: MultiplexedConnection,
     client: &ClientModel,
-) -> Result<(), String> {
+) -> Result<(), RepoError> {
     save(connection.clone(), client).await?;
     save_cnpj(connection, &client.id, &client.cnpj).await?;
 
@@ -196,7 +185,7 @@ async fn save_session(
     mut cache: MultiplexedConnection,
     client_id: &str,
     refresh_token: &str,
-) -> Result<(), String> {
+) -> Result<(), RepoError> {
     let client_session_path = format!("client:sessions:{}", client_id);
 
     let mut pipe = redis::pipe();
@@ -209,8 +198,7 @@ async fn save_session(
 
     let _: () = pipe
         .query_async(&mut cache)
-        .await
-        .map_err(|e| format!("Erro ao salvar sessão do cliente: {}", e))?;
+        .await?;
 
     Ok(())
 }
@@ -219,14 +207,13 @@ pub async fn save_refresh_token(
     cache: MultiplexedConnection,
     client_id: &str,
     refresh_token: &str,
-) -> Result<(), String> {
+) -> Result<(), RepoError> {
     let token_key = format!("client:refresh-token:{}", refresh_token);
 
     let _: () = cache
         .clone()
         .set_ex(&token_key, client_id, REFRESH_TOKEN_EXPIRE_TIME) // fixo, nunca renovado depois
-        .await
-        .map_err(|e| format!("Erro ao salvar refresh token: {}", e))?;
+        .await?;
 
     save_session(cache, client_id, refresh_token).await?;
     Ok(())
@@ -236,7 +223,7 @@ pub async fn save_subscription_datetime(
     mut connection: MultiplexedConnection,
     client_id: &str,
     datetime: DateTime<Utc>,
-) -> Result<(), String> {
+) -> Result<(), RepoError> {
     let subscription_final_time_path = format!("client:subscription-final-datetime:{}", client_id);
 
     let _: () = connection
@@ -245,8 +232,7 @@ pub async fn save_subscription_datetime(
             datetime.timestamp(),
             SEVEN_DAYS_AT_SECONDS,
         )
-        .await
-        .map_err(|err| format!("Erro ao salvar o subscription final time: {}", err))?;
+        .await?;
 
     Ok(())
 }
@@ -254,36 +240,33 @@ pub async fn save_subscription_datetime(
 pub async fn save_block_time(
     mut connection: MultiplexedConnection,
     client_id: &str,
-) -> Result<(), String> {
+) -> Result<(), RepoError> {
     let key = format!("client:blocklist:{}", client_id);
     let aborted_at = Utc::now().timestamp().to_string();
 
     let _: () = connection
         .set_ex(key, aborted_at, jwt::JWT_EXPIRE_TIME)
-        .await
-        .map_err(|e| format!("Erro ao bloquear cliente: {}", e))?;
+        .await?;
     Ok(())
 }
-async fn remove_cnpj(mut connection: MultiplexedConnection, cnpj: &str) -> Result<(), String> {
+async fn remove_cnpj(mut connection: MultiplexedConnection, cnpj: &str) -> Result<(), RepoError> {
     let cnpj_key = format!("client:cnpj:{}", cnpj);
 
     let _: () = redis::cmd("DEL")
         .arg(&cnpj_key)
         .query_async(&mut connection)
-        .await
-        .map_err(|err| format!("Erro ao tentar deletar o CNPJ: {}", err))?;
+        .await?;
 
     Ok(())
 }
 
-async fn remove_client(mut connection: MultiplexedConnection, client_id: &str) -> Result<(), String> {
+async fn remove_client(mut connection: MultiplexedConnection, client_id: &str) -> Result<(), RepoError> {
     let uuid_key = format!("client:{}", client_id);
 
     let _: () = redis::cmd("DEL")
         .arg(&uuid_key)
         .query_async(&mut connection)
-        .await
-        .map_err(|err| format!("Erro ao tentar deletar o cliente: {}", err))?;
+        .await?;
 
     Ok(())
 }
@@ -291,7 +274,7 @@ async fn remove_client(mut connection: MultiplexedConnection, client_id: &str) -
 pub async fn remove_by_cnpj(
     connection: MultiplexedConnection,
     cnpj: &str,
-) -> Result<(), String> {
+) -> Result<(), RepoError> {
     let id = find_id_by_cnpj(connection.clone(), cnpj).await?;
 
     if let Some(client_id) = id {
@@ -306,7 +289,7 @@ pub async fn remove_by_cnpj(
 pub async fn remove(
     connection: MultiplexedConnection,
     client_id: &str,
-) -> Result<(), String> {
+) -> Result<(), RepoError> {
     let Some(client) = find(connection.clone(), &client_id.to_string()).await? else {
         return Ok(());
     };
@@ -320,27 +303,25 @@ pub async fn remove(
 pub async fn remove_subscription_datetime(
     mut connection: MultiplexedConnection,
     client_id: &str,
-) -> Result<(), String> {
+) -> Result<(), RepoError> {
     let subscription_final_time_path = format!("client:subscription-final-datetime:{}", client_id);
 
     let _: () = redis::cmd("DEL")
         .arg(&subscription_final_time_path)
         .query_async(&mut connection)
-        .await
-        .map_err(|err| format!("Erro ao tentar deletar o subscription final time: {}", err))?;
+        .await?;
 
     Ok(())
 }
 pub async fn remove_sessions(
     mut cache: MultiplexedConnection,
     client_id: &str,
-) -> Result<(), String> {
+) -> Result<(), RepoError> {
     let index_key = format!("client:sessions:{}", client_id);
 
     let tokens: Vec<String> = cache
         .smembers(&index_key)
-        .await
-        .map_err(|e| format!("Erro ao listar sessões para abort: {}", e))?;
+        .await?;
 
     if !tokens.is_empty() {
         let mut pipe = redis::pipe();
@@ -350,15 +331,13 @@ pub async fn remove_sessions(
         }
         let _: () = pipe
             .query_async(&mut cache)
-            .await
-            .map_err(|e| format!("Erro ao remover tokens no abort: {}", e))?;
+            .await?;
     }
 
     let _: () = redis::cmd("DEL")
         .arg(&index_key)
         .query_async(&mut cache)
-        .await
-        .map_err(|e| format!("Erro ao remover índice de sessões: {}", e))?;
+        .await?;
 
     Ok(())
 }
@@ -366,16 +345,14 @@ pub async fn remove_sessions(
 pub async fn update(
     mut connection: MultiplexedConnection,
     client: &ClientModel,
-) -> Result<(), String> {
+) -> Result<(), RepoError> {
     let uuid_key = format!("client:{}", client.id);
 
-    let updated_json = serde_json::to_string(client)
-        .map_err(|err| format!("Erro ao tentar transformar o cliente em Json: {}", err))?;
+    let updated_json = serde_json::to_string(client)?;
 
     let _: () = connection
         .set_ex(&uuid_key, updated_json, SEVEN_DAYS_AT_SECONDS)
-        .await
-        .map_err(|err| format!("Erro ao tentar atualizar o cliente: {}", err))?;
+        .await?;
 
     refresh_cache_ttl(
         connection,
@@ -391,7 +368,7 @@ async fn refresh_cache_ttl(
     mut connection: MultiplexedConnection,
     ttl: u64,
     key: &str,
-) -> Result<(), String> {
+) -> Result<(), RepoError> {
     if key.is_empty() {
         return Ok(());
     }
@@ -402,8 +379,7 @@ async fn refresh_cache_ttl(
 
     let _: () = pipe
         .query_async(&mut connection)
-        .await
-        .map_err(|e| format!("Erro no banco redis: {}", e))?;
+        .await?;
 
     Ok(())
 }

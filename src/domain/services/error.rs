@@ -1,0 +1,61 @@
+use crate::{database::repository::repos::error::RepoError, utils::{cripto::CryptoError}};
+use thiserror::Error;
+
+#[derive(Debug, Error)]
+pub enum ServiceError {
+    #[error("Credencial inválida")]
+    InvalidCredentials(String),
+    #[error("Regra de negócio: {0}")]
+    BusinessRule(String),
+    #[error("Erro de banco de dados: {0}")]
+    Database(String),
+    #[error("Acesso não autorizado: {0}")]
+    UnauthorizedAccess(String),
+    #[error("Erro interno do servidor: {0}")]
+    Internal(String),
+    #[error("Limite de requisições atingido: {0}")]
+    RateLimitExceeded(String)
+}
+
+
+impl From<RepoError> for ServiceError {
+    fn from(err: RepoError) -> Self {
+        match err {
+            
+            RepoError::NotFound(msg) => ServiceError::InvalidCredentials(msg),
+            
+            RepoError::UniqueViolation(field) => {
+                ServiceError::BusinessRule(format!("O campo '{}' já está cadastrado", field.as_str()))
+            },
+            
+            RepoError::Database(msg) | RepoError::Other(msg) => {
+                ServiceError::Database(msg)
+            }
+        }
+    }
+}
+
+impl From<CryptoError> for ServiceError {
+    fn from(err: CryptoError) -> Self {
+        ServiceError::BusinessRule(err.to_string())
+    }
+}
+
+impl ServiceError {
+
+    pub fn invalid_credentials() -> Self {
+        Self::InvalidCredentials("Credenciais inválidas".to_string())
+    }
+
+    pub fn database() -> Self {
+        Self::Database(format!("Erro no database"))
+    }
+
+    pub fn unauthorized_access() -> Self {
+        Self::UnauthorizedAccess(format!("Acesso negado"))
+    }
+
+    pub fn rate_limit_exceeded() -> Self {
+        Self::RateLimitExceeded(format!("Limite de requisições atingido"))
+    }
+}

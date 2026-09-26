@@ -92,15 +92,14 @@ pub fn init_mldsa_keys() -> Result<(), JwtError> {
     Ok(())
 }
 
-pub async fn generate_jwt_token(text: String) -> Result<String, String> {
+pub async fn generate_jwt_token(text: String) -> Result<String, JwtError> {
     let claims = JwtClaims {
         sub: text,
         exp: (Utc::now() + Duration::seconds(JWT_EXPIRE_TIME as i64)).timestamp(),
         iat: (Utc::now()).timestamp(),
     };
 
-    let token = generate_pqc_jwt(&claims)
-        .map_err(|e| format!("Erro ao gerar token pós-quântico: {}", e))?;
+    let token = generate_pqc_jwt(&claims)?;
 
     Ok(token)
 }

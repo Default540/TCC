@@ -1,10 +1,11 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n        INSERT INTO clients (id, cnpj, name, password, public_key, secret_key, status)\n        VALUES ($1, $2, $3, $4, $5, $6, $7)\n        ",
+  "query": "\n        INSERT INTO clients (id, cnpj, name, email, password, public_key, secret_key, status)\n        VALUES ($1, $2, $3, $4, $5, $6, $7, $8)\n        ",
   "describe": {
     "columns": [],
     "parameters": {
       "Left": [
+        "Varchar",
         "Varchar",
         "Varchar",
         "Varchar",
@@ -16,5 +17,5 @@
     },
     "nullable": []
   },
-  "hash": "9617ae2cbc67f882bf5392de9ae559933e62392943bae5933015e32470ff4c31"
+  "hash": "3c803190b31fb6cb4c0aac5cd11619922cb603eae13ddf02c684a871bb6e3e0a"
 }

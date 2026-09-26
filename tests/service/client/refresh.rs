@@ -10,7 +10,7 @@ async fn test_refresh_invalid_cnpj_fail() {
     let client = Client::new();
 
     let jwt: serde_json::Value =
-        create_actived_and_subscripted_account(None, "SenhaForte123!", base_url.clone()).await;
+        create_actived_and_subscripted_account(None, None, "SenhaForte123!", base_url.clone()).await;
 
     let refresh_payload = serde_json::json!({
         "cnpj": "0000000000000",
@@ -41,7 +41,7 @@ async fn test_refresh_invalid_token_fail() {
     let base_url = spawn_app().await;
     let client = Client::new();
 
-    let jwt = create_actived_and_subscripted_account(None, "SenhaForte123!", base_url.clone()).await;
+    let jwt = create_actived_and_subscripted_account(None, None, "SenhaForte123!", base_url.clone()).await;
 
     let refresh_payload = serde_json::json!({
         "cnpj": jwt["client"]["cnpj"],
@@ -73,7 +73,7 @@ async fn test_refresh_success() {
     let client = Client::new();
 
     let jwt: serde_json::Value =
-        create_actived_and_subscripted_account(None, "SenhaForte123!", base_url.clone()).await;
+        create_actived_and_subscripted_account(None, None, "SenhaForte123!", base_url.clone()).await;
 
     let refresh_payload = serde_json::json!({
         "cnpj": jwt["client"]["cnpj"],

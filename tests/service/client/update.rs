@@ -10,7 +10,7 @@ pub async fn test_update_only_name_keeps_password_valid() {
     let client = Client::new();
 
     let original_password = "SenhaForte123!";
-    let jwt = create_unactived_account(None, original_password, base_url.clone()).await;
+    let jwt = create_unactived_account(None, None, original_password, base_url.clone()).await;
     let token = jwt["token"].as_str().unwrap();
     let cnpj = jwt["client"]["cnpj"].as_str().unwrap();
 
@@ -58,7 +58,7 @@ pub async fn test_update_only_password_valid() {
     let original_password = "SenhaForte123!";
     let new_password = "NewPassword123!";
 
-    let jwt = create_unactived_account(None, original_password, base_url.clone()).await;
+    let jwt = create_unactived_account(None, None, original_password, base_url.clone()).await;
     let token = jwt["token"].as_str().unwrap();
     let cnpj = jwt["client"]["cnpj"].as_str().unwrap();
 
@@ -105,7 +105,7 @@ pub async fn test_update_secret_and_public_keys_password_valid() {
 
     let original_password = "SenhaForte123!";
 
-    let jwt = create_unactived_account(None, original_password, base_url.clone()).await;
+    let jwt = create_unactived_account(None, None, original_password, base_url.clone()).await;
     let token = jwt["token"].as_str().unwrap();
 
     let (pk, sk) = test_keys_string();

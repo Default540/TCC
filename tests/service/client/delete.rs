@@ -33,7 +33,7 @@ async fn test_delete_success() {
     let base_url = spawn_app().await;
     let client = Client::new();
 
-    let jwt = create_unactived_account(None, "SenhaForte123!", base_url.clone()).await;
+    let jwt = create_unactived_account(None, None, "SenhaForte123!", base_url.clone()).await;
 
     let token = jwt["token"]
         .as_str()

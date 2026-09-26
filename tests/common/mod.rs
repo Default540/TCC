@@ -1,4 +1,5 @@
 use tcc::{AppState, utils::{cripto, jwt}};
+use rand::RngExt;
 
 #[allow(dead_code)]
 pub async fn spawn_app() -> String {
@@ -67,9 +68,29 @@ pub fn generate_valid_cnpj() -> String {
     )
 }
 
+pub fn generate_valid_email() -> String {
+    let mut rng = rand::rng();
+    let charset = "abcdefghijklmnopqrstuvwxyz0123456789";
+    
+    let length = rng.random_range(6..=12);
+    
+    let username: String = (0..length)
+        .map(|_| {
+            let idx = rng.random_range(0..charset.len());
+            charset.chars().nth(idx).unwrap()
+        })
+        .collect();
+        
+    let domains = ["example.com", "test.org", "mail.com"];
+    let domain = domains[rng.random_range(0..domains.len())];
+    
+    format!("{}@{}", username, domain)
+}
+
 #[allow(dead_code)]
 pub async fn create_unactived_account(
     cnpj: Option<String>,
+    email: Option<String>,
     password: &str,
     base_url: String,
 ) -> serde_json::Value {
@@ -80,9 +101,15 @@ pub async fn create_unactived_account(
         _ => generate_valid_cnpj(),
     };
 
+    let final_email = match email {
+        Some(val) if !val.is_empty() => val,
+        _ => generate_valid_email(),
+    };
+
     let register_payload = serde_json::json!({
         "cnpj": &final_cnpj,
         "name": "Empresa Teste",
+        "email": &final_email,
         "password": password
     });
 
@@ -111,13 +138,14 @@ pub async fn create_unactived_account(
 #[allow(dead_code)]
 pub async fn create_actived_account(
     cnpj: Option<String>,
+    email: Option<String>,
     password: &str,
     base_url: String,
 ) -> serde_json::Value {
     let client = reqwest::Client::new();
 
     // Começa criando a conta não ativada
-    let jwt = create_unactived_account(cnpj, password, base_url.clone()).await;
+    let jwt = create_unactived_account(cnpj, email, password, base_url.clone()).await;
     let token = jwt["token"]
         .as_str()
         .expect("Token não encontrado na resposta");
@@ -150,13 +178,14 @@ pub async fn create_actived_account(
 #[allow(dead_code)]
 pub async fn create_actived_and_subscripted_account(
     cnpj: Option<String>,
+    email: Option<String>,
     password: &str,
     base_url: String,
 ) -> serde_json::Value {
     let client = reqwest::Client::new();
 
     // Usa a conta ativada como base (respeitando a regra de que inativado não assina)
-    let jwt = create_actived_account(cnpj, password, base_url.clone()).await;
+    let jwt = create_actived_account(cnpj, email, password, base_url.clone()).await;
     let token = jwt["token"]
         .as_str()
         .expect("Token não encontrado na resposta");

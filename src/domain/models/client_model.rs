@@ -3,8 +3,7 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::{
-    database::repository::entities::client_entity::Client as ClientEntity,
-    domain::payloads::validations::client::is_valid_cnpj,
+    database::repository::entities::client_entity::Client as ClientEntity, domain::payloads::validations::client::{validate_cnpj, validate_email},
 };
 
 #[derive(sqlx::Type, Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
@@ -16,12 +15,13 @@ pub enum ClientStatus {
     DISABLED,
 }
 
-#[derive(Serialize, Clone, Deserialize)]
+#[derive(Serialize, Clone, Deserialize, Debug)]
 pub struct Client {
     pub id: String,
     pub cnpj: String,
     pub name: String,
     pub password: String,
+    pub email: String,
     pub status: ClientStatus,
     pub public_key: Vec<u8>,
     pub secret_key: Vec<u8>,
@@ -29,22 +29,19 @@ pub struct Client {
 }
 
 impl Client {
-    pub fn validate(&self) -> Result<(), String> {
+    pub fn validate(&self) -> Result<(), ()> {
+
         if Uuid::parse_str(&self.id).is_err() {
-            return Err("O ID do cliente deve ser um UUID válido.".to_string());
+            return Err(());
         }
 
-        is_valid_cnpj(&self.cnpj).map_err(|e| {
-            e.message
-                .as_ref()
-                .map(|msg| msg.to_string())
-                .unwrap_or_else(|| "O CNPJ é inválido".to_string())
-        })?;
+        validate_cnpj(&self.cnpj).map_err(|_| ())?;
+
+        validate_email(&self.email).map_err(|_| ())?;
 
         if self.name.trim().is_empty() {
-            return Err("O nome do cliente não pode estar vazio.".to_string());
+            return Err(());
         }
-
         Ok(())
     }
 }
@@ -56,6 +53,7 @@ impl From<ClientEntity> for Client {
             cnpj: entity.cnpj,
             name: entity.name,
             password: entity.password,
+            email: entity.email,
             status: entity.status,
             secret_key: entity.secret_key,
             public_key: entity.public_key,

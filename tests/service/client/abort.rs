@@ -9,7 +9,7 @@ pub async fn test_abort_unactivated_client_fail() {
     let client = Client::new();
 
     let jwt: serde_json::Value =
-        create_unactived_account(None, "SenhaForte123!", base_url.clone()).await;
+        create_unactived_account(None, None, "SenhaForte123!", base_url.clone()).await;
 
     let token = jwt["token"]
         .as_str()
@@ -63,7 +63,7 @@ pub async fn test_abort_success() {
     let base_url = spawn_app().await;
     let client = Client::new();
 
-    let jwt = create_actived_and_subscripted_account(None, "SenhaForte123!", base_url.clone()).await;
+    let jwt = create_actived_and_subscripted_account(None, None, "SenhaForte123!", base_url.clone()).await;
     
     let token = jwt["token"]
         .as_str()

@@ -11,7 +11,7 @@ async fn test_login_success() {
 
     let password = "SenhaForte123!";
 
-    let jwt = create_unactived_account(None, password, base_url.clone()).await;
+    let jwt = create_unactived_account(None, None, password, base_url.clone()).await;
 
     let login_payload = serde_json::json!({
         "cnpj": jwt["client"]["cnpj"],

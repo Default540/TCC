@@ -1,24 +1,29 @@
 use crate::domain::payloads::validations::{
     client::{
-        is_valid_cnpj, 
+        validate_cnpj, 
         validate_password,
-        validate_keys
+        validate_email,
+        validate_keys,
+        validate_login
     },
     client_subscription::{
         client_subscription_datetime_validator,
         client_extend_subscription_datetime_validator
     },
 
-    crypt::is_valid_hex
+    crypt::validate_hex
 };
 use chrono::{DateTime, Utc};
 use serde::Deserialize;
 use validator::Validate;
 
 #[derive(Deserialize, Validate)]
+#[validate(schema(function = "validate_login"))]
 pub struct LoginRequest {
-    #[validate(custom(function = "is_valid_cnpj"))]
-    pub cnpj: String,
+    #[validate(custom(function = "validate_cnpj"))]
+    pub cnpj: Option<String>,
+    #[validate(custom(function = "validate_email"))]
+    pub email: Option<String>,
     #[validate(custom(function = "validate_password"))]
     pub password: String,
 }
@@ -26,7 +31,7 @@ pub struct LoginRequest {
 #[derive(Deserialize, Validate)]
 pub struct ValidateRequest {
     pub password: String,
-    #[validate(custom(function = "is_valid_hex"))]
+    #[validate(custom(function = "validate_hex"))]
     pub encrypted_password: String,
 }
 
@@ -40,8 +45,10 @@ pub struct EncryptRequest {
 pub struct ClientRegisterRequest {
     #[validate(length(min = 2, max = 200, message = "Nome inválido"))]
     pub name: String,
-    #[validate(custom(function = "is_valid_cnpj"))]
+    #[validate(custom(function = "validate_cnpj"))]
     pub cnpj: String,
+    #[validate(custom(function = "validate_email"))]
+    pub email: String,
     #[validate(custom(function = "validate_password"))]
     pub password: String,
 }
@@ -54,14 +61,15 @@ pub struct UpdateRequest {
     pub password: String,
     #[validate(custom(function = "validate_password"))]
     pub new_password: Option<String>,
-
+    #[validate(custom(function = "validate_email"))]
+    pub email: Option<String>,
     #[validate(custom(function = "validate_keys"))]
     pub keys: Option<(String, String)>,
 }
 
 #[derive(Deserialize, Validate)]
 pub struct RefreshRequest {
-    #[validate(custom(function = "is_valid_cnpj"))]
+    #[validate(custom(function = "validate_cnpj"))]
     pub cnpj: String,
     pub refresh_token: String,
 }

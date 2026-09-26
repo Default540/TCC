@@ -27,6 +27,7 @@ pub fn create(state: AppState) -> Router<AppState> {
         .route("/validate", post(crypto_controller::validate_password))
         .route("/abort", post(client_controller::abort))
         .route("/subscribe", post(client_controller::register_subscription))
+        .route("/extend-subscription", post(client_controller::extend_subscription))
         .route_layer(middleware::from_fn_with_state(state.clone(), client_active))
         .route_layer(middleware::from_fn_with_state(state.clone(), require_auth));
 

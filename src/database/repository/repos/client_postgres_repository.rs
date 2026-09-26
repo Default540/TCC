@@ -1,10 +1,9 @@
 use crate::{
-    database::repository::entities::{
+    database::repository::{entities::{
         client_entity::Client as ClientEntity,
         client_subscription_abort_entity::Abort as AbortEntity,
         client_subscription_entity::Subscription as SubscriptionEntity,
-    },
-    domain::models::{
+    }, repos::error::RepoError}, domain::models::{
         client_model::{Client as ClientModel, ClientStatus},
         client_subscription_abort_model::Abort as AbortModel,
         client_subscription_model::Subscription as SubscriptionModel,
@@ -13,8 +12,11 @@ use crate::{
 use chrono::{DateTime, Utc};
 use sqlx::postgres::PgPool;
 
-pub async fn find(db: &PgPool, client_id: &str) -> Result<Option<ClientEntity>, String> {
-    sqlx::query_as!(
+
+
+
+pub async fn find(db: &PgPool, client_id: &str) -> Result<Option<ClientEntity>, RepoError> {
+    let client = sqlx::query_as!(
         ClientEntity,
         r#"
         SELECT 
@@ -22,6 +24,7 @@ pub async fn find(db: &PgPool, client_id: &str) -> Result<Option<ClientEntity>, 
             cnpj, 
             name, 
             password, 
+            email,
             public_key, 
             secret_key, 
             status AS "status!: ClientStatus", 
@@ -32,12 +35,13 @@ pub async fn find(db: &PgPool, client_id: &str) -> Result<Option<ClientEntity>, 
         client_id
     )
     .fetch_optional(db)
-    .await
-    .map_err(|e| e.to_string())
+    .await?;
+
+    Ok(client)
 }
 
-pub async fn find_by_cnpj(db: &PgPool, cnpj: &str) -> Result<Option<ClientEntity>, String> {
-    sqlx::query_as!(
+pub async fn find_by_cnpj(db: &PgPool, cnpj: &str) -> Result<Option<ClientEntity>, RepoError> {
+    let client = sqlx::query_as!(
         ClientEntity,
         r#"
         SELECT 
@@ -45,6 +49,7 @@ pub async fn find_by_cnpj(db: &PgPool, cnpj: &str) -> Result<Option<ClientEntity
             cnpj, 
             name, 
             password, 
+            email,
             public_key, 
             secret_key, 
             status AS "status!: ClientStatus", 
@@ -55,12 +60,13 @@ pub async fn find_by_cnpj(db: &PgPool, cnpj: &str) -> Result<Option<ClientEntity
         cnpj
     )
     .fetch_optional(db)
-    .await
-    .map_err(|e| e.to_string())
+    .await?;
+
+    Ok(client)
 }
 
-pub async fn find_id_by_cnpj(db: &PgPool, cnpj: &str) -> Result<Option<String>, String> {
-    sqlx::query_scalar!(
+pub async fn find_id_by_cnpj(db: &PgPool, cnpj: &str) -> Result<Option<String>, RepoError> {
+    let result = sqlx::query_scalar!(
         r#"
         SELECT id 
         FROM clients 
@@ -69,15 +75,16 @@ pub async fn find_id_by_cnpj(db: &PgPool, cnpj: &str) -> Result<Option<String>, 
         cnpj
     )
     .fetch_optional(db)
-    .await
-    .map_err(|e| e.to_string())
+    .await?;
+
+    Ok(result)
 }
 
 pub async fn find_subscription(
     db: &PgPool,
     client_id: &str,
-) -> Result<Option<SubscriptionEntity>, String> {
-    sqlx::query_as!(
+) -> Result<Option<SubscriptionEntity>, RepoError> {
+    let result = sqlx::query_as!(
         SubscriptionEntity,
         r#"
         SELECT
@@ -91,15 +98,16 @@ pub async fn find_subscription(
         client_id
     )
     .fetch_optional(db)
-    .await
-    .map_err(|e| e.to_string())
+    .await?;
+
+    Ok(result)
 }
 
 pub async fn find_active_subscription(
     db: &PgPool,
     client_id: &str,
-) -> Result<Option<SubscriptionEntity>, String> {
-    sqlx::query_as!(
+) -> Result<Option<SubscriptionEntity>, RepoError> {
+    let result = sqlx::query_as!(
         SubscriptionEntity,
         r#"
         SELECT
@@ -113,15 +121,16 @@ pub async fn find_active_subscription(
         client_id
     )
     .fetch_optional(db)
-    .await
-    .map_err(|e| e.to_string())
+    .await?;
+
+    Ok(result)
 }
 
 pub async fn find_subscription_datetime(
     db: &PgPool,
     client_id: &str,
-) -> Result<Option<DateTime<Utc>>, String> {
-    sqlx::query_scalar!(
+) -> Result<Option<DateTime<Utc>>, RepoError> {
+    let result = sqlx::query_scalar!(
         r#"
         SELECT expires_at
         FROM client_subscription
@@ -131,15 +140,16 @@ pub async fn find_subscription_datetime(
         client_id
     )
     .fetch_optional(db)
-    .await
-    .map_err(|e| e.to_string())
+    .await?;
+
+    Ok(result)
 }
 
 pub async fn find_latest_abort(
     db: &PgPool,
     client_subscription_id: &str,
-) -> Result<Option<AbortEntity>, String> {
-    sqlx::query_as!(
+) -> Result<Option<AbortEntity>, RepoError> {
+    let result = sqlx::query_as!(
         AbortEntity,
         r#"
         SELECT 
@@ -156,32 +166,33 @@ pub async fn find_latest_abort(
         client_subscription_id
     )
     .fetch_optional(db)
-    .await
-    .map_err(|e| e.to_string())
+    .await?;
+
+    Ok(result)
 }
 
-pub async fn save(db: &PgPool, client: ClientModel) -> Result<(), String> {
+pub async fn save(db: &PgPool, client: ClientModel) -> Result<(), RepoError> {
     sqlx::query!(
         r#"
-        INSERT INTO clients (id, cnpj, name, password, public_key, secret_key, status)
-        VALUES ($1, $2, $3, $4, $5, $6, $7)
+        INSERT INTO clients (id, cnpj, name, email, password, public_key, secret_key, status)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
         "#,
         &client.id,
         &client.cnpj,
         &client.name,
+        &client.email,
         &client.password,
         &client.public_key,
         &client.secret_key,
         client.status as ClientStatus
     )
     .execute(db)
-    .await
-    .map_err(|e| e.to_string())?;
+    .await?;
 
     Ok(())
 }
 
-pub async fn save_subscription(db: &PgPool, subscription: SubscriptionModel) -> Result<(), String> {
+pub async fn save_subscription(db: &PgPool, subscription: SubscriptionModel) -> Result<(), RepoError> {
     sqlx::query!(
         r#"
         INSERT INTO client_subscription (client_id, starts_at, expires_at)
@@ -192,13 +203,12 @@ pub async fn save_subscription(db: &PgPool, subscription: SubscriptionModel) -> 
         subscription.expires_at
     )
     .execute(db)
-    .await
-    .map_err(|e| e.to_string())?;
+    .await?;
 
     Ok(())
 }
 
-pub async fn save_abort(db: &PgPool, abort: AbortModel) -> Result<(), String> {
+pub async fn save_abort(db: &PgPool, abort: AbortModel) -> Result<(), RepoError> {
     sqlx::query!(
         r#"
         INSERT INTO client_abort_subscription (client_subscription_id, abort_at)
@@ -208,8 +218,7 @@ pub async fn save_abort(db: &PgPool, abort: AbortModel) -> Result<(), String> {
         abort.abort_at
     )
     .execute(db)
-    .await
-    .map_err(|e| e.to_string())?;
+    .await?;
 
     Ok(())
 }
@@ -218,7 +227,7 @@ pub async fn close_last_abort(
     db: &PgPool,
     client_id: &str,
     closed_at: DateTime<Utc>,
-) -> Result<(), String> {
+) -> Result<(), RepoError> {
     sqlx::query!(
         r#"
         WITH target_abort AS (
@@ -240,13 +249,12 @@ pub async fn close_last_abort(
         client_id
     )
     .execute(db)
-    .await
-    .map_err(|e| e.to_string())?;
+    .await?;
 
     Ok(())
 }
 
-pub async fn update(db: &PgPool, client: &ClientModel) -> Result<(), String> {
+pub async fn update(db: &PgPool, client: &ClientModel) -> Result<(), RepoError> {
     sqlx::query!(
         r#"
         UPDATE clients 
@@ -266,8 +274,7 @@ pub async fn update(db: &PgPool, client: &ClientModel) -> Result<(), String> {
         client.id
     )
     .execute(db)
-    .await
-    .map_err(|e| e.to_string())?;
+    .await?;
 
     Ok(())
 }
@@ -276,7 +283,7 @@ pub async fn update_subscription_expires_at(
     db: &PgPool,
     client_id: &str,
     expires_at: DateTime<Utc>,
-) -> Result<(), String> {
+) -> Result<(), RepoError> {
     sqlx::query!(
         r#"
         UPDATE client_subscription
@@ -287,13 +294,12 @@ pub async fn update_subscription_expires_at(
         client_id
     )
     .execute(db)
-    .await
-    .map_err(|e| e.to_string())?;
+    .await?;
 
     Ok(())
 }
 
-pub async fn remove(db: &PgPool, client_id: &str) -> Result<(), String> {
+pub async fn remove(db: &PgPool, client_id: &str) -> Result<(), RepoError> {
     sqlx::query!(
         r#"
         DELETE FROM clients
@@ -302,8 +308,7 @@ pub async fn remove(db: &PgPool, client_id: &str) -> Result<(), String> {
         client_id
     )
     .execute(db)
-    .await
-    .map_err(|e| e.to_string())?;
+    .await?;
 
     Ok(())
 }
