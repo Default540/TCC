@@ -1,21 +1,29 @@
 use chrono::Utc;
 use uuid::Uuid;
-use validator::Validate;
 
 use crate::{
-    AppState, database::repository::*, domain::{
+    AppState,
+    database::repository::*,
+    domain::{
         dtos::{
-            client_dto::Client as ClientDto, client_subscription_dto::Subscription as SubscriptionDto,
-        }, models::{
+            client_dto::Client as ClientDto,
+            client_subscription_dto::Subscription as SubscriptionDto,
+        },
+        models::{
             client_model::{Client as ClientModel, ClientStatus},
             client_subscription_abort_model::Abort,
             client_subscription_model::Subscription as SubscriptionModel,
-        }, 
-        payloads::req, 
-        services::error::ServiceError,
-
-    }, encrypt_quantum_password, is_password_match, quantum_encrypt, utils::{
-        cripto::{generate_quantum_keys, hash_password, process_external_keys}, jwt::generate_jwt_token,
+        },
+        payloads::req,
+        services::{
+            error::ServiceError,
+            shared::{run_blocking, validation_error},
+        },
+    },
+    encrypt_quantum_password, is_password_match, quantum_encrypt,
+    utils::{
+        cripto::{generate_quantum_keys, hash_password, process_external_keys},
+        jwt::generate_jwt_token,
     },
 };
 
@@ -27,25 +35,21 @@ pub async fn register(
     payload: req::ClientRegisterRequest,
     state: AppState,
 ) -> Result<String, ServiceError> {
+    validation_error(&payload)?;
 
-    payload.validate().map_err(|error| {
-        let message = error
-            .field_errors()
-            .into_iter()
-            .next()
-            .and_then(|(_, errors)| errors.first())
-            .and_then(|err| err.message.clone())
-            .map(|msg| msg.to_string())
-            .unwrap_or("Dados inválidos".to_string());
-
-        ServiceError::BusinessRule(message)
-    })?;
-
-    let cnpj_clean: String = payload.cnpj.chars().filter(|c| c.is_ascii_digit()).collect();
+    let cnpj_clean: String = payload
+        .cnpj
+        .chars()
+        .filter(|c| c.is_ascii_digit())
+        .collect();
 
     let (public_key, secret_key) = generate_quantum_keys()?;
 
-    let password_hash = hash_password(&payload.password)?;
+    let password_hash = run_blocking({
+        let password = payload.password.clone();
+        move || hash_password(&password)
+    })
+    .await??;
 
     let password = encrypt_quantum_password!(&password_hash)?;
 
@@ -55,8 +59,10 @@ pub async fn register(
 
     let public_key = public_key.into_vec();
 
+    let client_id = Uuid::new_v4().to_string();
+
     let client: ClientModel = ClientModel {
-        id: Uuid::new_v4().to_string(),
+        id: client_id.clone(),
         cnpj: cnpj_clean,
         name: payload.name,
         password,
@@ -67,11 +73,14 @@ pub async fn register(
         created_at: Utc::now(),
     };
 
-    client.validate().map_err(|_| {
-        ServiceError::BusinessRule("Dados inválidos".to_string())
-    })?;
+    client
+        .validate()
+        .map_err(|_| ServiceError::BusinessRule("Dados inválidos".to_string()))?;
 
     client_repository::save(state.cache.clone(), &state.connection, client.clone()).await?;
+
+    client_repository::save_active_token(state.cache, &Uuid::new_v4().to_string(), &client_id)
+        .await?;
 
     Ok("Cliente criado com sucesso".to_string())
 }
@@ -79,46 +88,30 @@ pub async fn register(
 pub async fn login(
     payload: req::LoginRequest,
     state: AppState,
-) -> Result<
-    (
-        ClientDto,
-        String,
-        Option<String>,
-        Option<SubscriptionDto>,
-    ),
-    ServiceError,
-> {
-    payload.validate().map_err(|error| {
-        let message = error
-            .field_errors()
-            .into_iter()
-            .next()
-            .and_then(|(_, errors)| errors.first())
-            .and_then(|err| err.message.clone())
-            .map(|msg| msg.to_string())
-            .unwrap_or_else(|| "Dados inválidos".to_string());
-
-        ServiceError::BusinessRule(message)
-    })?;
+) -> Result<(ClientDto, String, Option<String>, Option<SubscriptionDto>), ServiceError> {
+    validation_error(&payload)?;
 
     let mut client: ClientModel = match (&payload.cnpj, &payload.email) {
         (Some(cnpj), _) => {
             let cnpj_clean: String = cnpj.chars().filter(|c| c.is_ascii_digit()).collect();
             client_repository::find_by_cnpj(state.cache.clone(), &state.connection, &cnpj_clean)
                 .await?
-                .ok_or_else(|| ServiceError::invalid_credentials())?
+                .ok_or(ServiceError::invalid_credentials())?
                 .into()
-        },
+        }
         (None, Some(email)) => {
             client_repository::find_by_email(state.cache.clone(), &state.connection, email)
-            .await?
-            .ok_or_else(|| ServiceError::invalid_credentials())?
-            .into()
-        },
-        (None, None) => return Err(ServiceError::BusinessRule("CNPJ ou e-mail devem ser fornecidos".to_string())),
+                .await?
+                .ok_or_else(|| ServiceError::invalid_credentials())?
+                .into()
+        }
+        (None, None) => {
+            return Err(ServiceError::BusinessRule(
+                "CNPJ ou e-mail devem ser fornecidos".to_string(),
+            ));
+        }
     };
 
-    
     if !is_password_match!(&payload.password, &client.password) {
         return Err(ServiceError::invalid_credentials());
     }
@@ -128,12 +121,8 @@ pub async fn login(
         .map(Into::<Abort>::into)
     {
         if abort.closed_at.is_none() {
-            client_repository::close_last_abort(
-                state.cache.clone(),
-                &state.connection,
-                &client.id,
-            )
-            .await?;
+            client_repository::close_last_abort(state.cache.clone(), &state.connection, &client.id)
+                .await?;
 
             client_repository::update_subscription_expires_at(
                 &state.connection,
@@ -150,35 +139,20 @@ pub async fn login(
 pub async fn refresh(
     payload: req::RefreshRequest,
     state: AppState,
-) -> Result<
-    (
-        ClientDto,
-        String,
-        Option<String>,
-        Option<SubscriptionDto>,
-    ),
-    ServiceError,
-> {
-    payload.validate().map_err(|error| {
-        let message = error
-            .field_errors()
-            .into_iter()
-            .next()
-            .and_then(|(_, errors)| errors.first())
-            .and_then(|err| err.message.clone())
-            .map(|msg| msg.to_string())
-            .unwrap_or_else(|| "Dados inválidos".to_string());
+) -> Result<(ClientDto, String, Option<String>, Option<SubscriptionDto>), ServiceError> {
+    validation_error(&payload)?;
 
-        ServiceError::BusinessRule(message)
-    })?;
+    let cnpj_clean: String = payload
+        .cnpj
+        .chars()
+        .filter(|c| c.is_ascii_digit())
+        .collect();
 
-    let cnpj_clean: String = payload.cnpj.chars().filter(|c| c.is_ascii_digit()).collect();
-
-    let mut client: ClientModel = client_repository::find_by_cnpj(state.cache.clone(), &state.connection, &cnpj_clean,
-    )
-    .await?
-    .ok_or_else(|| ServiceError::invalid_credentials())?
-    .into();
+    let mut client: ClientModel =
+        client_repository::find_by_cnpj(state.cache.clone(), &state.connection, &cnpj_clean)
+            .await?
+            .ok_or_else(|| ServiceError::invalid_credentials())?
+            .into();
 
     if client.status == ClientStatus::DISABLED {
         return Err(ServiceError::unauthorized_access());
@@ -192,40 +166,51 @@ pub async fn refresh(
     .await?;
 
     match stored_client_id {
-        Some(stored_id) if stored_id == client.id => generate_client_session(&mut client, state).await,
+        Some(stored_id) if stored_id == client.id => {
+            generate_client_session(&mut client, state).await
+        }
         Some(_) => Err(ServiceError::unauthorized_access()),
         None => Err(ServiceError::invalid_credentials()),
     }
 }
 
-pub async fn abort(
-    client_id: String,
-    state: AppState,
-) -> Result<String, ServiceError> {
+pub async fn abort(client_id: String, state: AppState) -> Result<String, ServiceError> {
+    if let Some(abort) = client_repository::find_last_abort(&state.connection, &client_id)
+        .await?
+        .map(Into::<Abort>::into)
+    {
+        if abort.closed_at.is_none() {
+            return Ok("Abort já realizado".to_string());
+        }
+    }
 
     client_repository::remove_sessions(state.cache.clone(), &client_id).await?;
-    client_repository::save_block_time(state.cache, &client_id).await?;
+    client_repository::save_block_time(state.cache.clone(), &client_id).await?;
+    client_repository::save_abort(&state.connection, &client_id).await?;
 
     Ok("Abort realizado com sucesso!".to_string())
 }
 
 pub async fn active(
-    client_id: String,
+    params: req::ActivateQueryRequest,
     state: AppState,
 ) -> Result<String, ServiceError> {
-    let mut client: ClientModel = client_repository::find(
-        state.cache.clone(),
-        &state.connection,
-        &client_id,
-    )
-    .await?
-    .ok_or(ServiceError::BusinessRule("Cliente não encontrado".to_string()))?
-    .into();
+    let client_id =
+        client_repository::find_id_and_consume_active_token(state.cache.clone(), &params.token)
+            .await?
+            .ok_or(ServiceError::invalid_credentials())?;
+
+    let mut client: ClientModel =
+        client_repository::find(state.cache.clone(), &state.connection, &client_id)
+            .await?
+            .ok_or(ServiceError::BusinessRule(
+                "Cliente não encontrado".to_string(),
+            ))?
+            .into();
 
     client.status = ClientStatus::ACTIVE;
 
-    client_repository::update(state.cache, &state.connection, &client)
-        .await?;
+    client_repository::update(state.cache, &state.connection, &client).await?;
 
     Ok("Cliente ativado com sucesso.".to_string())
 }
@@ -235,18 +220,7 @@ pub async fn register_subscription(
     payload: req::SubscriptionRegisterRequest,
     state: AppState,
 ) -> Result<String, ServiceError> {
-    payload.validate().map_err(|error| {
-        let message = error
-            .field_errors()
-            .into_iter()
-            .next()
-            .and_then(|(_, errors)| errors.first())
-            .and_then(|err| err.message.clone())
-            .map(|msg| msg.to_string())
-            .unwrap_or_else(|| "Dados inválidos".to_string());
-
-        ServiceError::BusinessRule(message)
-    })?;
+    validation_error(&payload)?;
 
     client_repository::find(state.cache.clone(), &state.connection, &client_id)
         .await?
@@ -255,7 +229,9 @@ pub async fn register_subscription(
     client_repository::find_subscription(&state.connection, &client_id)
         .await?
         .map_or(Ok(()), |_| {
-            Err(ServiceError::BusinessRule("Cliete já possui assinatura".to_string()))
+            Err(ServiceError::BusinessRule(
+                "Cliete já possui assinatura".to_string(),
+            ))
         })?;
 
     let subscription = SubscriptionModel {
@@ -264,8 +240,7 @@ pub async fn register_subscription(
         expires_at: payload.expires_at,
     };
 
-    client_repository::save_subscription(state.cache, &state.connection, subscription)
-        .await?;
+    client_repository::save_subscription(state.cache, &state.connection, subscription).await?;
 
     Ok("Assinatura criada com sucesso!".to_string())
 }
@@ -275,18 +250,7 @@ pub async fn extend_subscription(
     payload: req::ExtendSubscriptionRequest,
     state: AppState,
 ) -> Result<String, ServiceError> {
-    payload.validate().map_err(|error| {
-        let message = error
-            .field_errors()
-            .into_iter()
-            .next()
-            .and_then(|(_, errors)| errors.first())
-            .and_then(|err| err.message.clone())
-            .map(|msg| msg.to_string())
-            .unwrap_or_else(|| "Dados inválidos".to_string());
-
-        ServiceError::BusinessRule(message)
-    })?;
+    validation_error(&payload)?;
 
     client_repository::find(state.cache.clone(), &state.connection, &client_id)
         .await?
@@ -295,11 +259,15 @@ pub async fn extend_subscription(
     let mut subscription: SubscriptionModel =
         client_repository::find_subscription(&state.connection, &client_id)
             .await?
-            .ok_or(ServiceError::InvalidCredentials("Inscrição não encontrada".to_string()))?
+            .ok_or(ServiceError::InvalidCredentials(
+                "Inscrição não encontrada".to_string(),
+            ))?
             .into();
 
     if subscription.expires_at >= payload.expires_at {
-        return Err(ServiceError::InvalidCredentials("Data invalida".to_string()));
+        return Err(ServiceError::InvalidCredentials(
+            "Data invalida".to_string(),
+        ));
     }
 
     subscription.expires_at = payload.expires_at;
@@ -318,36 +286,14 @@ pub async fn update(
     client_id: String,
     payload: req::UpdateRequest,
     state: AppState,
-) -> Result<
-    (
-        ClientDto,
-        String,
-        Option<String>,
-        Option<SubscriptionDto>,
-    ),
-    ServiceError,
-> {
-    payload.validate().map_err(|error| {
-        let message = error
-            .field_errors()
-            .into_iter()
-            .next()
-            .and_then(|(_, errors)| errors.first())
-            .and_then(|err| err.message.clone())
-            .map(|msg| msg.to_string())
-            .unwrap_or_else(|| "Dados inválidos".to_string());
+) -> Result<(ClientDto, String, Option<String>, Option<SubscriptionDto>), ServiceError> {
+    validation_error(&payload)?;
 
-        ServiceError::BusinessRule(message)
-    })?;
-
-    let mut client: ClientModel = client_repository::find(
-        state.cache.clone(),
-        &state.connection,
-        &client_id,
-    )
-    .await?
-    .ok_or(ServiceError::invalid_credentials())?
-    .into();
+    let mut client: ClientModel =
+        client_repository::find(state.cache.clone(), &state.connection, &client_id)
+            .await?
+            .ok_or(ServiceError::invalid_credentials())?
+            .into();
 
     if !is_password_match!(&payload.password, &client.password) {
         return Err(ServiceError::invalid_credentials());
@@ -356,12 +302,12 @@ pub async fn update(
     client.name = payload.name.unwrap_or_else(|| client.name.clone());
 
     if let Some(new_pass) = payload.new_password {
-        let password_hash = hash_password(&new_pass)?;
+        let password_hash = run_blocking( move || hash_password(&new_pass)).await??;
+
         client.password = encrypt_quantum_password!(&password_hash)?;
     }
 
     if let Some((p, s)) = payload.keys {
-
         let (public_key, secret_key) = process_external_keys(&p, &s)?;
 
         client.public_key = public_key;
@@ -372,25 +318,17 @@ pub async fn update(
         ServiceError::InvalidCredentials("Dados de atualização inválidos".to_string())
     })?;
 
-    client_repository::update(state.cache.clone(), &state.connection, &client)
-        .await?;
+    client_repository::update(state.cache.clone(), &state.connection, &client).await?;
 
     generate_client_session(&mut client, state).await
 }
 
-pub async fn delete(
-    client_id: String,
-    state: AppState,
-) -> Result<String, ServiceError> {
-   
-    let client: ClientModel = client_repository::find(
-        state.cache.clone(),
-        &state.connection,
-        &client_id,
-    )
-    .await?
-    .ok_or(ServiceError::invalid_credentials())?
-    .into();
+pub async fn delete(client_id: String, state: AppState) -> Result<String, ServiceError> {
+    let client: ClientModel =
+        client_repository::find(state.cache.clone(), &state.connection, &client_id)
+            .await?
+            .ok_or(ServiceError::invalid_credentials())?
+            .into();
 
     let _ = client_repository::remove(state.cache, &state.connection, &client.id).await;
 
@@ -404,15 +342,7 @@ pub async fn delete(
 async fn generate_client_session(
     client: &mut ClientModel,
     state: AppState,
-) -> Result<
-    (
-        ClientDto,
-        String,
-        Option<String>,
-        Option<SubscriptionDto>,
-    ),
-    ServiceError,
-> {
+) -> Result<(ClientDto, String, Option<String>, Option<SubscriptionDto>), ServiceError> {
     let client_dto = ClientDto {
         cnpj: client.cnpj.clone(),
         name: client.name.clone(),
@@ -436,15 +366,9 @@ async fn generate_client_session(
 
     let refresh_token = Uuid::new_v4().to_string();
 
-    client_repository::save_refresh_token(state.cache, &client.id, &refresh_token)
-        .await?;
+    client_repository::save_refresh_token(state.cache, &client.id, &refresh_token).await?;
 
     let subscription_dto: Option<SubscriptionDto> = subscription.map(|sig| sig.into());
 
-    Ok((
-        client_dto,
-        jwt_token,
-        Some(refresh_token),
-        subscription_dto,
-    ))
+    Ok((client_dto, jwt_token, Some(refresh_token), subscription_dto))
 }

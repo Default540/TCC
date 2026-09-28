@@ -1,17 +1,9 @@
 use crate::domain::payloads::validations::{
-    client::{
-        validate_cnpj, 
-        validate_password,
-        validate_email,
-        validate_keys,
-        validate_login
-    },
+    client::{validate_cnpj, validate_email, validate_keys, validate_login, validate_password},
     client_subscription::{
-        client_subscription_datetime_validator,
-        client_extend_subscription_datetime_validator
+        client_extend_subscription_datetime_validator, client_subscription_datetime_validator,
     },
-
-    crypt::validate_hex
+    crypt::validate_hex,
 };
 use chrono::{DateTime, Utc};
 use serde::Deserialize;
@@ -26,6 +18,11 @@ pub struct LoginRequest {
     pub email: Option<String>,
     #[validate(custom(function = "validate_password"))]
     pub password: String,
+}
+
+#[derive(Deserialize)]
+pub struct ActivateQueryRequest {
+    pub token: String,
 }
 
 #[derive(Deserialize, Validate)]
@@ -77,7 +74,7 @@ pub struct RefreshRequest {
 #[derive(Deserialize, Validate)]
 #[validate(schema(function = "client_extend_subscription_datetime_validator"))]
 pub struct ExtendSubscriptionRequest {
-    pub expires_at: DateTime<Utc>
+    pub expires_at: DateTime<Utc>,
 }
 
 #[derive(Deserialize, Validate)]

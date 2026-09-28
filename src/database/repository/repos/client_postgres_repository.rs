@@ -1,9 +1,13 @@
 use crate::{
-    database::repository::{entities::{
-        client_entity::Client as ClientEntity,
-        client_subscription_abort_entity::Abort as AbortEntity,
-        client_subscription_entity::Subscription as SubscriptionEntity,
-    }, repos::error::RepoError}, domain::models::{
+    database::repository::{
+        entities::{
+            client_entity::Client as ClientEntity,
+            client_subscription_abort_entity::Abort as AbortEntity,
+            client_subscription_entity::Subscription as SubscriptionEntity,
+        },
+        repos::error::RepoError,
+    },
+    domain::models::{
         client_model::{Client as ClientModel, ClientStatus},
         client_subscription_abort_model::Abort as AbortModel,
         client_subscription_model::Subscription as SubscriptionModel,
@@ -11,9 +15,6 @@ use crate::{
 };
 use chrono::{DateTime, Utc};
 use sqlx::postgres::PgPool;
-
-
-
 
 pub async fn find(db: &PgPool, client_id: &str) -> Result<Option<ClientEntity>, RepoError> {
     let client = sqlx::query_as!(
@@ -192,7 +193,10 @@ pub async fn save(db: &PgPool, client: ClientModel) -> Result<(), RepoError> {
     Ok(())
 }
 
-pub async fn save_subscription(db: &PgPool, subscription: SubscriptionModel) -> Result<(), RepoError> {
+pub async fn save_subscription(
+    db: &PgPool,
+    subscription: SubscriptionModel,
+) -> Result<(), RepoError> {
     sqlx::query!(
         r#"
         INSERT INTO client_subscription (client_id, starts_at, expires_at)

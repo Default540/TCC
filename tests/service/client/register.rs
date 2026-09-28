@@ -1,7 +1,7 @@
 #[path = "../../common/mod.rs"]
 mod common;
 
-use common::spawn_app;
+use common::{spawn_app, generate_valid_email, generate_valid_cnpj};
 use reqwest::{Client, StatusCode};
 
 #[tokio::test]
@@ -10,10 +10,10 @@ async fn test_register_fail() {
     let client = Client::new();
 
     let response = client
-        .post(&format!("{}/register", base_url))
+        .post(&format!("{}/clients", base_url))
         .json(&serde_json::json!({
             "cnpj": "12345678901234",
-            "email": "emailtest1@test.com",
+            "email": "emailinvalido",
             "name": "Empresa Teste",
             "password": "senhafraca"
         }))
@@ -39,11 +39,11 @@ async fn test_register_success_formated() {
     let client = Client::new();
 
     let response = client
-        .post(&format!("{}/register", base_url))
+        .post(&format!("{}/clients", base_url))
         .json(&serde_json::json!({
-            "cnpj": "78.426.823/0001-70",
+            "cnpj": generate_valid_cnpj(),
             "name": "Empresa Teste",
-            "email": "emailtest2@test.com",
+            "email": generate_valid_email(),
             "password": "SenhaForte123!"
         }))
         .send()
@@ -73,12 +73,14 @@ async fn test_register_success_unformated() {
     let base_url = spawn_app().await;
     let client = Client::new();
 
+    let cnpj: String = generate_valid_cnpj().chars().filter(|c| c.is_ascii_digit()).collect();
+
     let response = client
-        .post(&format!("{}/register", base_url))
+        .post(&format!("{}/clients", base_url))
         .json(&serde_json::json!({
-            "cnpj": "51334792000171",
+            "cnpj": cnpj,
             "name": "Empresa Teste",
-            "email": "emailtest3@test.com",
+            "email": generate_valid_email(),
             "password": "SenhaForte123!"
         }))
         .send()

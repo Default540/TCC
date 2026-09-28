@@ -1,8 +1,18 @@
+use std::time::Duration;
+
 use redis::{RedisResult, aio::MultiplexedConnection};
-use sqlx::{Error, Pool, Postgres};
+use sqlx::{Error, Pool, Postgres, postgres::PgPoolOptions};
 
 pub async fn connection(server: &str) -> Result<Pool<Postgres>, Error> {
-    let connection = Pool::<Postgres>::connect(server).await?;
+    //let connection = Pool::<Postgres>::connect(server).await?;
+
+    let connection = PgPoolOptions::new()
+        .max_connections(20)
+        .min_connections(5)
+        .acquire_timeout(Duration::from_secs(3))
+        .connect(server)
+        .await?;
+
     Ok(connection)
 }
 

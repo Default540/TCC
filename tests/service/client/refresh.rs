@@ -1,16 +1,22 @@
 #[path = "../../common/mod.rs"]
 mod common;
 
-use common::{create_actived_and_subscripted_account, spawn_app};
+use common::{create_actived_and_subscripted_account, spawn_app_with_state};
 use reqwest::{Client, StatusCode};
 
 #[tokio::test]
 async fn test_refresh_invalid_cnpj_fail() {
-    let base_url = spawn_app().await;
+    let (base_url, state) = spawn_app_with_state().await;
     let client = Client::new();
 
-    let jwt: serde_json::Value =
-        create_actived_and_subscripted_account(None, None, "SenhaForte123!", base_url.clone()).await;
+    let jwt: serde_json::Value = create_actived_and_subscripted_account(
+        None,
+        None,
+        "SenhaForte123!",
+        base_url.clone(),
+        state,
+    )
+    .await;
 
     let refresh_payload = serde_json::json!({
         "cnpj": "0000000000000",
@@ -18,7 +24,7 @@ async fn test_refresh_invalid_cnpj_fail() {
     });
 
     let refresh_response = client
-        .post(&format!("{}/refresh", base_url))
+        .post(&format!("{}/login/refresh", base_url))
         .json(&refresh_payload)
         .send()
         .await
@@ -38,10 +44,17 @@ async fn test_refresh_invalid_cnpj_fail() {
 
 #[tokio::test]
 async fn test_refresh_invalid_token_fail() {
-    let base_url = spawn_app().await;
+    let (base_url, state) = spawn_app_with_state().await;
     let client = Client::new();
 
-    let jwt = create_actived_and_subscripted_account(None, None, "SenhaForte123!", base_url.clone()).await;
+    let jwt = create_actived_and_subscripted_account(
+        None,
+        None,
+        "SenhaForte123!",
+        base_url.clone(),
+        state,
+    )
+    .await;
 
     let refresh_payload = serde_json::json!({
         "cnpj": jwt["client"]["cnpj"],
@@ -49,7 +62,7 @@ async fn test_refresh_invalid_token_fail() {
     });
 
     let refresh_response = client
-        .post(&format!("{}/refresh", base_url))
+        .post(&format!("{}/login/refresh", base_url))
         .json(&refresh_payload)
         .send()
         .await
@@ -69,11 +82,17 @@ async fn test_refresh_invalid_token_fail() {
 
 #[tokio::test]
 async fn test_refresh_success() {
-    let base_url = spawn_app().await;
+    let (base_url, state) = spawn_app_with_state().await;
     let client = Client::new();
 
-    let jwt: serde_json::Value =
-        create_actived_and_subscripted_account(None, None, "SenhaForte123!", base_url.clone()).await;
+    let jwt: serde_json::Value = create_actived_and_subscripted_account(
+        None,
+        None,
+        "SenhaForte123!",
+        base_url.clone(),
+        state,
+    )
+    .await;
 
     let refresh_payload = serde_json::json!({
         "cnpj": jwt["client"]["cnpj"],
@@ -81,7 +100,7 @@ async fn test_refresh_success() {
     });
 
     let refresh_response = client
-        .post(&format!("{}/refresh", base_url))
+        .post(&format!("{}/login/refresh", base_url))
         .json(&refresh_payload)
         .send()
         .await

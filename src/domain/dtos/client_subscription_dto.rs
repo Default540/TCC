@@ -1,6 +1,6 @@
+use crate::domain::models::client_subscription_model::Subscription as SubscriptionModel;
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
-use crate::domain::models::client_subscription_model::Subscription as SubscriptionModel;
 
 #[derive(Serialize, Deserialize)]
 pub struct Subscription {

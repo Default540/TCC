@@ -1,7 +1,7 @@
 use std::{env, sync::OnceLock};
 
 use argon2::{
-    Argon2,
+    Argon2, Params, Version,
     password_hash::{PasswordHash, PasswordHasher, PasswordVerifier, SaltString},
 };
 use oqs::kem::{Algorithm, Kem, PublicKey, SecretKey};
@@ -16,6 +16,8 @@ static API_MLKEM_SECRET_KEY: OnceLock<SecretKey> = OnceLock::new();
 static API_MLKEM_PUBLIC_KEY: OnceLock<PublicKey> = OnceLock::new();
 
 pub const KEM_ALGORITHM: Algorithm = Algorithm::MlKem1024;
+static KEM_CTX: OnceLock<Kem> = OnceLock::new();
+
 const AES_NONCE_LEN: usize = 12;
 const AES_KEY_LEN: usize = 32;
 
@@ -58,7 +60,7 @@ pub fn init_mlkem_keys() -> Result<(), CryptoError> {
         return Ok(());
     }
 
-    let kem_alg = Kem::new(KEM_ALGORITHM).map_err(|e| CryptoError::KemInit(e.to_string()))?;
+    let kem_alg = kem_ctx()?;
 
     let secret_bytes = load_mlkem_secret_key()?;
     let secret_key = kem_alg
@@ -73,10 +75,24 @@ pub fn init_mlkem_keys() -> Result<(), CryptoError> {
         .public_key_from_bytes(&public_bytes)
         .ok_or(CryptoError::InvalidFormat("Chave publica invalida".into()))?
         .to_owned();
-        
+
     let _ = API_MLKEM_PUBLIC_KEY.set(public_key);
 
     Ok(())
+}
+
+pub fn kem_ctx() -> Result<&'static Kem, CryptoError> {
+    if KEM_CTX.get().is_none() {
+        let kem = Kem::new(KEM_ALGORITHM).map_err(|e| CryptoError::KemInit(e.to_string()))?;
+        let _ = KEM_CTX.set(kem);
+    }
+    Ok(KEM_CTX.get().unwrap())
+}
+
+fn argon2_instance() -> Argon2<'static> {
+    // m_cost=19MiB, t_cost=2, p_cost=1
+    let params = Params::new(19 * 1024, 2, 1, None).expect("parâmetros Argon2 inválidos");
+    Argon2::new(argon2::Algorithm::Argon2id, Version::V0x13, params)
 }
 
 pub fn hash_password(password: &str) -> Result<String, CryptoError> {
@@ -85,14 +101,10 @@ pub fn hash_password(password: &str) -> Result<String, CryptoError> {
 
     let salt = SaltString::encode_b64(&salt_bytes).map_err(|e| CryptoError::Salt(e.to_string()))?;
 
-    let argon2 = Argon2::default();
-
-    let hash = argon2
+    argon2_instance()
         .hash_password(password.as_bytes(), &salt)
-        .map_err(|e| CryptoError::Hashing(e.to_string()))?
-        .to_string();
-
-    Ok(hash)
+        .map(|h| h.to_string())
+        .map_err(|e| CryptoError::Hashing(e.to_string()))
 }
 
 #[macro_export]
@@ -109,7 +121,7 @@ pub fn quantum_encrypt_fn(
     bytes: Vec<u8>,
     public_key: Option<&PublicKey>,
 ) -> Result<Vec<u8>, CryptoError> {
-    let kem_alg = Kem::new(KEM_ALGORITHM).map_err(|e| CryptoError::KemInit(e.to_string()))?;
+    let kem_alg = kem_ctx()?;
 
     let pk: &PublicKey = match public_key {
         Some(key) => key,
@@ -156,7 +168,7 @@ pub fn quantum_decrypt_fn(
     combined: Vec<u8>,
     secret_key: Option<&SecretKey>,
 ) -> Result<Vec<u8>, CryptoError> {
-    let kem_alg = Kem::new(KEM_ALGORITHM).map_err(|e| CryptoError::KemInit(e.to_string()))?;
+    let kem_alg = kem_ctx()?;
 
     let sk = match secret_key {
         Some(key) => key,
@@ -291,13 +303,13 @@ pub fn is_password_match_fn(
         Err(_) => return false,
     };
 
-    Argon2::default()
+    argon2_instance()
         .verify_password(password.as_bytes(), &db_hash)
         .is_ok()
 }
 
 pub fn generate_quantum_keys() -> Result<(PublicKey, SecretKey), CryptoError> {
-    let kem_alg = Kem::new(KEM_ALGORITHM).map_err(|e| CryptoError::KemInit(e.to_string()))?;
+    let kem_alg = kem_ctx()?;
 
     let (public_key, secret_key) = kem_alg
         .keypair()
@@ -307,26 +319,33 @@ pub fn generate_quantum_keys() -> Result<(PublicKey, SecretKey), CryptoError> {
 }
 
 pub fn validate_public_key_bytes(bytes: &[u8]) -> Result<PublicKey, CryptoError> {
-    let kem_alg = Kem::new(KEM_ALGORITHM).map_err(|e| CryptoError::KemInit(e.to_string()))?;
-    
-    let pk = kem_alg
-        .public_key_from_bytes(bytes)
-        .ok_or_else(|| CryptoError::InvalidFormat("Tamanho ou estrutura da chave pública inválidos para o MLKEM1024".into()))?;
-        
+    let kem_alg = kem_ctx()?;
+
+    let pk = kem_alg.public_key_from_bytes(bytes).ok_or_else(|| {
+        CryptoError::InvalidFormat(
+            "Tamanho ou estrutura da chave pública inválidos para o MLKEM1024".into(),
+        )
+    })?;
+
     Ok(pk.to_owned())
 }
 
 pub fn validate_secret_key_bytes(bytes: &[u8]) -> Result<SecretKey, CryptoError> {
-    let kem_alg = Kem::new(KEM_ALGORITHM).map_err(|e| CryptoError::KemInit(e.to_string()))?;
-    
-    let sk = kem_alg
-        .secret_key_from_bytes(bytes)
-        .ok_or_else(|| CryptoError::InvalidFormat("Tamanho ou estrutura da chave privada inválidos para o MLKEM1024".into()))?;
-        
+    let kem_alg = kem_ctx()?;
+
+    let sk = kem_alg.secret_key_from_bytes(bytes).ok_or_else(|| {
+        CryptoError::InvalidFormat(
+            "Tamanho ou estrutura da chave privada inválidos para o MLKEM1024".into(),
+        )
+    })?;
+
     Ok(sk.to_owned())
 }
 
-pub fn process_external_keys(hex_pk: &str, hex_sk: &str) -> Result<(Vec<u8>, Vec<u8>), CryptoError> {
+pub fn process_external_keys(
+    hex_pk: &str,
+    hex_sk: &str,
+) -> Result<(Vec<u8>, Vec<u8>), CryptoError> {
     let pk_bytes = hex_to_bytes(hex_pk)?;
     let sk_bytes = hex_to_bytes(hex_sk)?;
 

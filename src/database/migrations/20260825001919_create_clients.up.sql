@@ -12,5 +12,3 @@ CREATE TABLE IF NOT EXISTS clients (
     created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CHECK (LENGTH(cnpj) = 14)
 );
-
-CREATE INDEX IF NOT EXISTS idx_clients_cnpj ON clients(cnpj);

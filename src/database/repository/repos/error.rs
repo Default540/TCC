@@ -50,7 +50,7 @@ impl From<sqlx::Error> for RepoError {
             sqlx::Error::Database(db_err) => {
                 if db_err.is_unique_violation() {
                     let constraint = db_err.constraint().unwrap_or_default();
-                    
+
                     let field = if constraint.contains("cnpj") {
                         UniqueField::Cnpj
                     } else if constraint.contains("email") {

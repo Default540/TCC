@@ -4,7 +4,10 @@ use axum::{
     response::{IntoResponse, Response},
 };
 
-use crate::domain::{dtos::{client_dto::Client, client_subscription_dto::Subscription}, services::error::ServiceError};
+use crate::domain::{
+    dtos::{client_dto::Client, client_subscription_dto::Subscription},
+    services::error::ServiceError,
+};
 
 pub enum ApiResponse {
     ValidateResponse {
@@ -51,30 +54,32 @@ pub enum ApiResponse {
     },
 }
 
-
 impl From<ServiceError> for ApiResponse {
     fn from(err: ServiceError) -> Self {
         match err {
-            ServiceError::Database(msg) | ServiceError::Internal(msg) => ApiResponse::Error {
-                status: StatusCode::INTERNAL_SERVER_ERROR,
+            ServiceError::Database(msg) | ServiceError::Internal(msg) => {
+                tracing::error!(msg);
+                ApiResponse::Error {
+                    status: StatusCode::INTERNAL_SERVER_ERROR,
+                    error: "Ops! Algo deu errado".to_string(),
+                }
+            }
+            ServiceError::BusinessRule(msg) => ApiResponse::Error {
+                status: StatusCode::BAD_REQUEST,
                 error: msg,
             },
-            ServiceError::BusinessRule(msg) => ApiResponse::Error { 
-                status: StatusCode::BAD_REQUEST, 
-                error: msg 
-            },
-            ServiceError::InvalidCredentials(msg) => ApiResponse::Error { 
+            ServiceError::InvalidCredentials(msg) => ApiResponse::Error {
                 status: StatusCode::UNAUTHORIZED,
-                error: msg 
-            }, 
-            ServiceError::UnauthorizedAccess(msg) => ApiResponse::Error { 
-                status: StatusCode::FORBIDDEN, 
-                error: msg 
+                error: msg,
             },
-            ServiceError::RateLimitExceeded(msg) => ApiResponse::Error { 
-                status: StatusCode::TOO_MANY_REQUESTS, 
-                error: msg 
-            }
+            ServiceError::UnauthorizedAccess(msg) => ApiResponse::Error {
+                status: StatusCode::FORBIDDEN,
+                error: msg,
+            },
+            ServiceError::RateLimitExceeded(msg) => ApiResponse::Error {
+                status: StatusCode::TOO_MANY_REQUESTS,
+                error: msg,
+            },
         }
     }
 }

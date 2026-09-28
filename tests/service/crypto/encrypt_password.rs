@@ -1,16 +1,22 @@
 #[path = "../../common/mod.rs"]
 mod common;
 
-use common::{spawn_app, create_actived_and_subscripted_account};
+use common::{create_actived_and_subscripted_account, spawn_app_with_state};
 use reqwest::{Client, StatusCode};
-
 
 #[tokio::test]
 pub async fn test_encrypt_password_invalid_body_fail() {
-    let base_url = spawn_app().await;
+    let (base_url, state) = spawn_app_with_state().await;
     let client = Client::new();
 
-    let jwt = create_actived_and_subscripted_account(None, None, "SenhaForte123!", base_url.clone()).await;
+    let jwt = create_actived_and_subscripted_account(
+        None,
+        None,
+        "SenhaForte123!",
+        base_url.clone(),
+        state,
+    )
+    .await;
     let token = jwt["token"]
         .as_str()
         .expect("Token não encontrado na resposta de login");
@@ -20,7 +26,7 @@ pub async fn test_encrypt_password_invalid_body_fail() {
     });
 
     let encrypt_response = client
-        .post(&format!("{}/api/encrypt", base_url))
+        .post(&format!("{}/crypto/password/encrypt", base_url))
         .bearer_auth(token)
         .json(&encrypt_payload)
         .send()
@@ -37,10 +43,17 @@ pub async fn test_encrypt_password_invalid_body_fail() {
 
 #[tokio::test]
 pub async fn test_encrypt_password_success() {
-    let base_url = spawn_app().await;
+    let (base_url, state) = spawn_app_with_state().await;
     let client = Client::new();
 
-    let jwt = create_actived_and_subscripted_account(None, None, "SenhaForte123!", base_url.clone()).await;
+    let jwt = create_actived_and_subscripted_account(
+        None,
+        None,
+        "SenhaForte123!",
+        base_url.clone(),
+        state,
+    )
+    .await;
     let token = jwt["token"]
         .as_str()
         .expect("Token não encontrado na resposta de login");
@@ -50,7 +63,7 @@ pub async fn test_encrypt_password_success() {
     });
 
     let encrypt_response = client
-        .post(&format!("{}/api/encrypt", base_url))
+        .post(&format!("{}/crypto/password/encrypt", base_url))
         .bearer_auth(token)
         .json(&encrypt_payload)
         .send()

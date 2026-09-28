@@ -10,8 +10,9 @@ static JWT_MLDSA_SECRET_KEY: OnceLock<SecretKey> = OnceLock::new();
 static JWT_MLDSA_PUBLIC_KEY: OnceLock<PublicKey> = OnceLock::new();
 
 pub const MLDSA_ALGORITHM: Algorithm = Algorithm::MlDsa65;
-const JWT_ALG_NAME: &str = "ML-DSA-65";
+static SIG_CTX: OnceLock<Sig> = OnceLock::new();
 
+const JWT_ALG_NAME: &str = "ML-DSA-65";
 pub const JWT_EXPIRE_TIME: u64 = 60 * 60;
 
 #[derive(Debug, Error)]
@@ -66,19 +67,18 @@ fn load_mldsa_public_key() -> Result<Vec<u8>, JwtError> {
 }
 
 pub fn init_mldsa_keys() -> Result<(), JwtError> {
-    
     if JWT_MLDSA_SECRET_KEY.get().is_some() && JWT_MLDSA_PUBLIC_KEY.get().is_some() {
         return Ok(());
     }
 
-    let mldsa_alg = Sig::new(MLDSA_ALGORITHM).map_err(|e| JwtError::SigInit(e.to_string()))?;
+    let mldsa_alg = sig_ctx()?;
 
     let secret_bytes = load_mldsa_secret_key()?;
     let secret_key = mldsa_alg
         .secret_key_from_bytes(&secret_bytes)
         .ok_or(JwtError::InvalidKey)?
         .to_owned();
-    
+
     let _ = JWT_MLDSA_SECRET_KEY.set(secret_key);
 
     let public_bytes = load_mldsa_public_key()?;
@@ -86,10 +86,19 @@ pub fn init_mldsa_keys() -> Result<(), JwtError> {
         .public_key_from_bytes(&public_bytes)
         .ok_or(JwtError::InvalidKey)?
         .to_owned();
-    
+
     let _ = JWT_MLDSA_PUBLIC_KEY.set(public_key);
 
     Ok(())
+}
+
+fn sig_ctx() -> Result<&'static Sig, JwtError> {
+    if SIG_CTX.get().is_none() {
+        let sig = Sig::new(MLDSA_ALGORITHM).map_err(|e| JwtError::SigInit(e.to_string()))?;
+        let _ = SIG_CTX.set(sig);
+    }
+
+    Ok(SIG_CTX.get().unwrap())
 }
 
 pub async fn generate_jwt_token(text: String) -> Result<String, JwtError> {
@@ -105,7 +114,7 @@ pub async fn generate_jwt_token(text: String) -> Result<String, JwtError> {
 }
 
 pub fn generate_pqc_jwt(claims: &JwtClaims) -> Result<String, JwtError> {
-    let sig_ctx = Sig::new(MLDSA_ALGORITHM).map_err(|e| JwtError::SigInit(e.to_string()))?;
+    let sig_ctx = sig_ctx()?;
 
     let secret_key = JWT_MLDSA_SECRET_KEY
         .get()
@@ -160,7 +169,7 @@ pub fn validate_pqc_jwt(token: &str) -> Result<JwtClaims, JwtError> {
         .decode(signature_b64)
         .map_err(|e| JwtError::Base64Decode(e.to_string()))?;
 
-    let sig_ctx = Sig::new(MLDSA_ALGORITHM).map_err(|e| JwtError::SigInit(e.to_string()))?;
+    let sig_ctx = sig_ctx()?;
 
     let public_key = JWT_MLDSA_PUBLIC_KEY
         .get()

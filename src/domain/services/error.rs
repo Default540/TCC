@@ -1,4 +1,4 @@
-use crate::{database::repository::repos::error::RepoError, utils::{cripto::CryptoError}};
+use crate::{database::repository::repos::error::RepoError, utils::cripto::CryptoError};
 use thiserror::Error;
 
 #[derive(Debug, Error)]
@@ -14,23 +14,20 @@ pub enum ServiceError {
     #[error("Erro interno do servidor: {0}")]
     Internal(String),
     #[error("Limite de requisições atingido: {0}")]
-    RateLimitExceeded(String)
+    RateLimitExceeded(String),
 }
-
 
 impl From<RepoError> for ServiceError {
     fn from(err: RepoError) -> Self {
         match err {
-            
             RepoError::NotFound(msg) => ServiceError::InvalidCredentials(msg),
-            
-            RepoError::UniqueViolation(field) => {
-                ServiceError::BusinessRule(format!("O campo '{}' já está cadastrado", field.as_str()))
-            },
-            
-            RepoError::Database(msg) | RepoError::Other(msg) => {
-                ServiceError::Database(msg)
-            }
+
+            RepoError::UniqueViolation(field) => ServiceError::BusinessRule(format!(
+                "O campo '{}' já está cadastrado",
+                field.as_str()
+            )),
+
+            RepoError::Database(msg) | RepoError::Other(msg) => ServiceError::Database(msg),
         }
     }
 }
@@ -42,7 +39,6 @@ impl From<CryptoError> for ServiceError {
 }
 
 impl ServiceError {
-
     pub fn invalid_credentials() -> Self {
         Self::InvalidCredentials("Credenciais inválidas".to_string())
     }

@@ -1,7 +1,13 @@
 #[path = "../../common/mod.rs"]
 mod common;
 
-use tcc::{AppState, domain::{payloads::{req, res::ApiResponse}, services::client_service}};
+use tcc::{
+    AppState,
+    domain::{
+        payloads::{req, res::ApiResponse},
+        services::client_service,
+    },
+};
 #[tokio::test]
 //#[ignore = "Fault-injection: precisa de Redis real + Postgres inacessível de propósito. Rode com `cargo test -- --ignored`."]
 async fn test_register_leaks_internal_db_error_today() {
@@ -17,7 +23,10 @@ async fn test_register_leaks_internal_db_error_today() {
     )
     .expect("connect_lazy não deveria falhar na criação do pool (a conexão real só acontece na 1ª query)");
 
-    let state = AppState { connection: broken_connection, cache };
+    let state = AppState {
+        connection: broken_connection,
+        cache,
+    };
 
     let payload = req::ClientRegisterRequest {
         name: "Empresa Teste".to_string(),
@@ -30,7 +39,6 @@ async fn test_register_leaks_internal_db_error_today() {
         .await
         .expect_err("Esperava falha, já que o Postgres é inacessível de propósito");
 
-
     let api_response: ApiResponse = error.into();
 
     let (status, message) = match api_response {
@@ -39,7 +47,7 @@ async fn test_register_leaks_internal_db_error_today() {
     };
 
     println!(">>> MENSAGEM RETORNADA PELA API: [{}]", message);
-    
+
     assert_eq!(status, axum::http::StatusCode::INTERNAL_SERVER_ERROR);
 
     let leaks_internal_details = message.to_lowercase().contains("erro ao conectar no banco");

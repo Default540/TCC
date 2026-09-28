@@ -1,10 +1,17 @@
 use crate::{
-    AppState, domain::{
-        payloads::{req, res::ApiResponse}, services::client_service,
+    AppState,
+    domain::{
+        payloads::{req, res::ApiResponse},
+        services::client_service,
     },
 };
 
-use axum::{Extension, Json, extract::State, http::StatusCode, response::IntoResponse};
+use axum::{
+    Extension, Json,
+    extract::{Query, State},
+    http::StatusCode,
+    response::IntoResponse,
+};
 
 pub async fn register(
     State(state): State<AppState>,
@@ -31,7 +38,7 @@ pub async fn login(
             refresh_token,
             subscription,
         },
-        Err(error) => error.into()
+        Err(error) => error.into(),
     }
 }
 
@@ -47,20 +54,20 @@ pub async fn refresh(
             refresh_token,
             subscription,
         },
-        Err(error) => error.into()
+        Err(error) => error.into(),
     }
 }
 
 pub async fn active(
-    Extension(user_id): Extension<String>,
+    Query(params): Query<req::ActivateQueryRequest>,
     State(state): State<AppState>,
 ) -> impl IntoResponse {
-    match client_service::active(user_id, state).await {
+    match client_service::active(params, state).await {
         Ok(message) => ApiResponse::Success {
             status: StatusCode::OK,
             message,
         },
-        Err(error) => error.into()
+        Err(error) => error.into(),
     }
 }
 
@@ -72,27 +79,25 @@ pub async fn register_subscription(
     match client_service::register_subscription(user_id, payload, state).await {
         Ok(message) => ApiResponse::Success {
             status: StatusCode::OK,
-            message
+            message,
         },
-        Err(error) => error.into()
+        Err(error) => error.into(),
     }
 }
-
 
 pub async fn extend_subscription(
     Extension(user_id): Extension<String>,
     State(state): State<AppState>,
     Json(payload): Json<req::ExtendSubscriptionRequest>,
-)-> impl IntoResponse {
+) -> impl IntoResponse {
     match client_service::extend_subscription(user_id, payload, state).await {
         Ok(message) => ApiResponse::Success {
             status: StatusCode::OK,
-            message
+            message,
         },
-        Err(error) => error.into()
+        Err(error) => error.into(),
     }
 }
-
 
 pub async fn update(
     Extension(user_id): Extension<String>,
@@ -107,7 +112,7 @@ pub async fn update(
             refresh_token,
             subscription,
         },
-        Err(error) => error.into()
+        Err(error) => error.into(),
     }
 }
 
@@ -120,7 +125,7 @@ pub async fn abort(
             status: StatusCode::OK,
             message,
         },
-        Err(error) => error.into()
+        Err(error) => error.into(),
     }
 }
 
@@ -133,6 +138,6 @@ pub async fn delete(
             status: StatusCode::OK,
             message,
         },
-        Err(error) => error.into()
+        Err(error) => error.into(),
     }
 }

@@ -1,7 +1,7 @@
 #[path = "../../common/mod.rs"]
 mod common;
 
-use common::{create_unactived_account, spawn_app};
+use common::{create_unactived_account, spawn_app, generate_valid_cnpj};
 use reqwest::{Client, StatusCode};
 
 #[tokio::test]
@@ -43,6 +43,65 @@ async fn test_login_fail() {
 
     let login_payload = serde_json::json!({
         "cnpj": "00000000000000",
+        "password": "senhainvalida"
+    });
+
+    let login_response = client
+        .post(&format!("{}/login", base_url))
+        .json(&login_payload)
+        .send()
+        .await
+        .expect("Falha ao enviar requisição HTTP");
+
+    let status = login_response.status();
+    let body: serde_json::Value = login_response.json().await.unwrap();
+
+    assert_eq!(
+        status,
+        StatusCode::BAD_REQUEST,
+        "Esperava status 401. Resposta da API -> status: {:?}, error: {:?}",
+        body.get("status"),
+        body.get("error")
+    );
+}
+
+
+#[tokio::test]
+async fn test_login_with_only_invalid_cnpj_fail() {
+    let base_url = spawn_app().await;
+    let client = Client::new();
+
+    let login_payload = serde_json::json!({
+        "cnpj": "00000000000000",
+        "password": "@SenhaValida123!"
+    });
+
+    let login_response = client
+        .post(&format!("{}/login", base_url))
+        .json(&login_payload)
+        .send()
+        .await
+        .expect("Falha ao enviar requisição HTTP");
+
+    let status = login_response.status();
+    let body: serde_json::Value = login_response.json().await.unwrap();
+
+    assert_eq!(
+        status,
+        StatusCode::BAD_REQUEST,
+        "Esperava status 401. Resposta da API -> status: {:?}, error: {:?}",
+        body.get("status"),
+        body.get("error")
+    );
+}
+
+#[tokio::test]
+async fn test_login_with_only_invalid_password_fail() {
+    let base_url = spawn_app().await;
+    let client = Client::new();
+
+    let login_payload = serde_json::json!({
+        "cnpj": &generate_valid_cnpj(),
         "password": "senhainvalida"
     });
 

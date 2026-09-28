@@ -54,37 +54,43 @@ pub fn validate_cnpj(cnpj: &str) -> Result<(), ValidationError> {
     Ok(())
 }
 
-pub fn validate_email(email: &str) -> Result<(), ValidationError>{
-    if email.is_empty(){
-        return Err(ValidationError::new("email_empty").with_message("Email não pode estar vazio".into()))
+pub fn validate_email(email: &str) -> Result<(), ValidationError> {
+    if email.is_empty() {
+        return Err(
+            ValidationError::new("email_empty").with_message("Email não pode estar vazio".into())
+        );
     }
 
     if email.len() > 254 {
-        return Err(ValidationError::new("email_too_long").with_message("O e-mail excede o limite máximo de 254 caracteres".into()))
+        return Err(ValidationError::new("email_too_long")
+            .with_message("O e-mail excede o limite máximo de 254 caracteres".into()));
     }
 
     let parts: Vec<&str> = email.split('@').collect();
     if parts.len() != 2 {
-        return Err(ValidationError::new("email_invalid_format").with_message("Formato de e-mail inválido.".into()))
+        return Err(ValidationError::new("email_invalid_format")
+            .with_message("Formato de e-mail inválido.".into()));
     }
 
     let local = parts[0];
     let domain = parts[1];
 
     if local.is_empty() || domain.is_empty() {
-        return Err(ValidationError::new("email_invalid_format").with_message("A parte local ou o domínio não podem estar vazios.".into()))
+        return Err(ValidationError::new("email_invalid_format")
+            .with_message("A parte local ou o domínio não podem estar vazios.".into()));
     }
 
     if !domain.contains('.') || domain.starts_with('.') || domain.ends_with('.') {
-        return Err(ValidationError::new("email_invalid_domain").with_message("Domínio do e-mail inválido.".into()));
+        return Err(ValidationError::new("email_invalid_domain")
+            .with_message("Domínio do e-mail inválido.".into()));
     }
 
     if email.chars().any(|c| c.is_whitespace()) {
-        return Err(ValidationError::new("email_whitespace").with_message("O e-mail não pode conter espaços em branco.".into()))
+        return Err(ValidationError::new("email_whitespace")
+            .with_message("O e-mail não pode conter espaços em branco.".into()));
     }
 
     Ok(())
-
 }
 
 pub fn validate_keys(keys: &&(String, String)) -> Result<(), ValidationError> {

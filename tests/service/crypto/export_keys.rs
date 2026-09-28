@@ -5,7 +5,7 @@ use common::{create_unactived_account, spawn_app};
 use reqwest::{Client, StatusCode};
 
 #[tokio::test]
-pub async fn test_encrypt_password_success() {
+pub async fn export_keys_success() {
     let base_url = spawn_app().await;
     let client = Client::new();
 
@@ -19,7 +19,7 @@ pub async fn test_encrypt_password_success() {
     });
 
     let export_keys_response = client
-        .post(&format!("{}/export-keys", base_url))
+        .post(&format!("{}/clients/me/keys/export", base_url))
         .bearer_auth(token)
         .json(&export_keys_payload)
         .send()
@@ -47,7 +47,7 @@ pub async fn test_encrypt_password_success() {
 }
 
 #[tokio::test]
-pub async fn test_encrypt_password_fail() {
+pub async fn export_keys_fail() {
     let base_url = spawn_app().await;
     let client = Client::new();
 
@@ -61,7 +61,7 @@ pub async fn test_encrypt_password_fail() {
     });
 
     let export_keys_response = client
-        .post(&format!("{}/export-keys", base_url))
+        .post(&format!("{}/clients/me/keys/export", base_url))
         .bearer_auth(token)
         .json(&export_keys_payload)
         .send()

@@ -3,7 +3,8 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::{
-    database::repository::entities::client_entity::Client as ClientEntity, domain::payloads::validations::client::{validate_cnpj, validate_email},
+    database::repository::entities::client_entity::Client as ClientEntity,
+    domain::payloads::validations::client::{validate_cnpj, validate_email},
 };
 
 #[derive(sqlx::Type, Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
@@ -30,7 +31,6 @@ pub struct Client {
 
 impl Client {
     pub fn validate(&self) -> Result<(), ()> {
-
         if Uuid::parse_str(&self.id).is_err() {
             return Err(());
         }

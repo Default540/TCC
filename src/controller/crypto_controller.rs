@@ -1,8 +1,10 @@
 use axum::{Extension, Json, extract::State, http::StatusCode, response::IntoResponse};
 
 use crate::{
-    AppState, domain::{
-        payloads::{req, res::ApiResponse}, services::crypto_service::{
+    AppState,
+    domain::{
+        payloads::{req, res::ApiResponse},
+        services::crypto_service::{
             export_keys_crypto, generate_quantum_password_crypto, match_password_crypto,
         },
     },
@@ -19,7 +21,7 @@ pub async fn encrypt_password(
             password,
         },
 
-        Err(error) => error.into()
+        Err(error) => error.into(),
     }
 }
 
@@ -33,7 +35,7 @@ pub async fn validate_password(
             status: StatusCode::OK,
             valid,
         },
-        Err(error) => error.into()
+        Err(error) => error.into(),
     }
 }
 
@@ -48,6 +50,6 @@ pub async fn export_keys(
             private_key,
             public_key,
         },
-        Err(error) => error.into()
+        Err(error) => error.into(),
     }
 }
