@@ -17,6 +17,15 @@ rand = "0.10.2"
 
 [dependencies]
 
+lettre = { version = "0.11", features = [
+    "builder",
+    "hostname",
+    "smtp-transport",
+    "pool",
+    "rustls",
+    "aws-lc-rs",
+    "webpki-roots",
+] }
 sqlx = { version = "0.9.0", features = ["postgres", "runtime-tokio", "tls-rustls", "macros", "chrono", "uuid"] }
 thiserror = "2.0.18"
 base64 = "0.22.1"

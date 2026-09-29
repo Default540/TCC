@@ -18,15 +18,26 @@ services:
       MLDSA_PUBLIC_KEY_PATH: /run/secrets/mldsa_public_key
       MLKEM_SECRET_KEY_PATH: /run/secrets/mlkem_secret_key
       MLKEM_PUBLIC_KEY_PATH: /run/secrets/mlkem_public_key
+      MAIL_PASSWORD_PATH: /run/secrets/mail_password
     secrets:
       - mldsa_secret_key
       - mldsa_public_key
       - mlkem_secret_key
       - mlkem_public_key
+      - mail_password
     volumes:
       - .:/app
     networks:
       - saas-network
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+  mailpit:
+    image: axllent/mailpit
+    container_name: mailpit
+    ports:
+      - "8025:8025"
+      - "1025:1025"
+    restart: always
 
 secrets:
   mldsa_secret_key:
@@ -37,7 +48,8 @@ secrets:
     file: ./src/security/keys/mlkem_secret_key.bin
   mlkem_public_key:
     file: ./src/security/keys/mlkem_public_key.bin
-
+  mail_password:
+    file: ./src/security/keys/mail_password.txt
 networks:
   saas-network:
     external: true

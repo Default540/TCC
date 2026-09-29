@@ -61,20 +61,18 @@ pub async fn find_by_email(
 ) -> Result<Option<ClientEntity>, RepoError> {
 
 
-    // if let Some(client) = client_redis_repository::find_by_email(cache.clone(), cnpj).await? {
-    //     return Ok(Some(client));
-    // }
+    if let Some(client) = client_redis_repository::find_by_email(cache.clone(), email).await? {
+        return Ok(Some(client));
+    }
 
-    // let Some(client) = client_postgres_repository::find_by_email(db, cnpj).await? else {
-    //     return Ok(None);
-    // };
+    let Some(client) = client_postgres_repository::find_by_email(db, email).await? else {
+        return Ok(None);
+    };
 
-    // client_redis_repository::remove_by_cnpj(cache.clone(), &client.cnpj).await?;
-    // client_redis_repository::save_client_and_cnpj(cache, &client.clone().into()).await?;
+    client_redis_repository::remove_by_email(cache.clone(), &client.email).await?;
+    client_redis_repository::save_client_and_email(cache, &client.clone().into()).await?;
 
-    // Ok(Some(client))
-    
-    return Err(RepoError::NotFound("awdwd".to_string()));
+    Ok(Some(client))
 }
 
 pub async fn find_id_by_cnpj(
@@ -174,7 +172,7 @@ pub async fn save(
     client: ClientModel,
 ) -> Result<(), RepoError> {
     client_postgres_repository::save(db, client.clone()).await?;
-    client_redis_repository::save_client_and_cnpj(cache, &client).await?;
+    client_redis_repository::save_client_with_email_and_cnpj(cache, &client).await?;
 
     Ok(())
 }
@@ -210,9 +208,13 @@ pub async fn save_active_token(cache: MultiplexedConnection, token: &str, client
     Ok(())
 }
 
-pub async fn remove_sessions(cache: MultiplexedConnection, uuid: &str) -> Result<(), RepoError> {
-    client_redis_repository::remove_sessions(cache, uuid).await?;
+pub async fn save_block_time(cache: MultiplexedConnection, uuid: &str) -> Result<(), RepoError> {
+    client_redis_repository::save_block_time(cache, uuid).await?;
     Ok(())
+}
+pub async fn save_abort(db: &PgPool, client_subscription_id: &str) -> Result<(), RepoError> {
+    let abort = AbortModel::open(client_subscription_id.to_string(), Utc::now());
+    client_postgres_repository::save_abort(db, abort).await
 }
 
 pub async fn update(
@@ -236,15 +238,6 @@ pub async fn update_subscription_expires_at(
     Ok(())
 }
 
-pub async fn save_block_time(cache: MultiplexedConnection, uuid: &str) -> Result<(), RepoError> {
-    client_redis_repository::save_block_time(cache, uuid).await?;
-    Ok(())
-}
-pub async fn save_abort(db: &PgPool, client_subscription_id: &str) -> Result<(), RepoError> {
-    let abort = AbortModel::open(client_subscription_id.to_string(), Utc::now());
-    client_postgres_repository::save_abort(db, abort).await
-}
-
 pub async fn close_last_abort(
     cache: MultiplexedConnection,
     db: &PgPool,
@@ -266,5 +259,10 @@ pub async fn remove(
     client_redis_repository::remove(cache, client_id).await?;
     client_postgres_repository::remove(db, client_id).await?;
 
+    Ok(())
+}
+
+pub async fn remove_sessions(cache: MultiplexedConnection, uuid: &str) -> Result<(), RepoError> {
+    client_redis_repository::remove_sessions(cache, uuid).await?;
     Ok(())
 }

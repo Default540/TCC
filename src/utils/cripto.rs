@@ -90,8 +90,12 @@ pub fn kem_ctx() -> Result<&'static Kem, CryptoError> {
 }
 
 fn argon2_instance() -> Argon2<'static> {
-    // m_cost=19MiB, t_cost=2, p_cost=1
-    let params = Params::new(19 * 1024, 2, 1, None).expect("parâmetros Argon2 inválidos");
+
+    let m_cost = 19 * 1024;
+    let t_cost = 2;
+    let p_cost = 1;
+
+    let params = Params::new(m_cost, t_cost, p_cost, None).expect("parâmetros Argon2 inválidos");
     Argon2::new(argon2::Algorithm::Argon2id, Version::V0x13, params)
 }
 
@@ -143,7 +147,7 @@ pub fn quantum_encrypt_fn(
     let nonce = Nonce::from(nonce_bytes);
 
     let aes_ciphertext = cipher
-        .encrypt(&nonce, bytes.as_slice()) // ou simplesmente &bytes[..]
+        .encrypt(&nonce, bytes.as_slice())
         .map_err(|e| CryptoError::Aead(e.to_string()))?;
 
     let mut result = Vec::new();

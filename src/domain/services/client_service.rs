@@ -2,9 +2,7 @@ use chrono::Utc;
 use uuid::Uuid;
 
 use crate::{
-    AppState,
-    database::repository::*,
-    domain::{
+    AppState, database::repository::*, domain::{
         dtos::{
             client_dto::Client as ClientDto,
             client_subscription_dto::Subscription as SubscriptionDto,
@@ -19,11 +17,8 @@ use crate::{
             error::ServiceError,
             shared::{run_blocking, validation_error},
         },
-    },
-    encrypt_quantum_password, is_password_match, quantum_encrypt,
-    utils::{
-        cripto::{generate_quantum_keys, hash_password, process_external_keys},
-        jwt::generate_jwt_token,
+    }, encrypt_quantum_password, is_password_match, quantum_encrypt, utils::{
+        cripto::{generate_quantum_keys, hash_password, process_external_keys}, jwt::generate_jwt_token, mail::{activation_body, activation_link, send_mail},
     },
 };
 
@@ -66,7 +61,7 @@ pub async fn register(
         cnpj: cnpj_clean,
         name: payload.name,
         password,
-        email: payload.email,
+        email: payload.email.to_lowercase(),
         public_key,
         secret_key: encrypted_secret_key,
         status: ClientStatus::DISABLED,
@@ -79,8 +74,16 @@ pub async fn register(
 
     client_repository::save(state.cache.clone(), &state.connection, client.clone()).await?;
 
-    client_repository::save_active_token(state.cache, &Uuid::new_v4().to_string(), &client_id)
+    let active_token = Uuid::new_v4().to_string();
+
+    client_repository::save_active_token(state.cache, &active_token, &client_id)
         .await?;
+
+    let _ = send_mail(
+        client.email, 
+        "Ative sua conta".to_string(), 
+        activation_body(activation_link(active_token)),
+    ).await?;
 
     Ok("Cliente criado com sucesso".to_string())
 }
@@ -226,14 +229,6 @@ pub async fn register_subscription(
         .await?
         .ok_or(ServiceError::invalid_credentials())?;
 
-    client_repository::find_subscription(&state.connection, &client_id)
-        .await?
-        .map_or(Ok(()), |_| {
-            Err(ServiceError::BusinessRule(
-                "Cliete já possui assinatura".to_string(),
-            ))
-        })?;
-
     let subscription = SubscriptionModel {
         client_id,
         starts_at: payload.starts_at,
@@ -330,7 +325,7 @@ pub async fn delete(client_id: String, state: AppState) -> Result<String, Servic
             .ok_or(ServiceError::invalid_credentials())?
             .into();
 
-    let _ = client_repository::remove(state.cache, &state.connection, &client.id).await;
+    client_repository::remove(state.cache, &state.connection, &client.id).await?;
 
     Ok("Cliente deletado".to_string())
 }

@@ -53,11 +53,42 @@ pub async fn find_by_cnpj(
     }
 }
 
+pub async fn find_by_email(
+    connection: MultiplexedConnection,
+    email: &str,
+) -> Result<Option<ClientEntity>, RepoError> {
+    let uuid = find_id_by_email(connection.clone(), email).await?;
+
+    match uuid {
+        Some(id) => {
+            let client = find(connection, &id).await?;
+
+            Ok(client)
+        }
+
+        None => Ok(None),
+    }
+}
+
 pub async fn find_id_by_cnpj(
     mut connection: MultiplexedConnection,
     cnpj: &str,
 ) -> Result<Option<String>, RepoError> {
     let uuid: Option<String> = connection.get(format!("client:cnpj:{}", cnpj)).await?;
+
+    let uuid = match uuid {
+        Some(id) => id,
+        None => return Ok(None),
+    };
+
+    Ok(Some(uuid))
+}
+
+pub async fn find_id_by_email(
+    mut connection: MultiplexedConnection,
+    email: &str,
+) -> Result<Option<String>, RepoError> {
+    let uuid: Option<String> = connection.get(format!("client:email:{}", email)).await?;
 
     let uuid = match uuid {
         Some(id) => id,
@@ -114,7 +145,7 @@ pub async fn find_id_and_consume_activation_token(
 
     if let Some(ref id) = client_id {
         let by_client_key = format!("client:activation-token-by-client:{}", id);
-        let _: () = connection.del(&by_client_key).await?; // limpa a chave reversa também
+        let _: () = connection.del(&by_client_key).await?;
     }
 
     Ok(client_id)
@@ -196,12 +227,47 @@ async fn save_cnpj(
     Ok(())
 }
 
+
+async fn save_email(
+    mut connection: MultiplexedConnection,
+    client_id: &str,
+    email: &str,
+) -> Result<(), RepoError> {
+    let email_key = format!("client:email:{}", &email);
+    let _: () = connection
+        .set_ex(&email_key, client_id, SEVEN_DAYS_AT_SECONDS)
+        .await?;
+
+    Ok(())
+}
+
+
+pub async fn save_client_with_email_and_cnpj(
+    connection: MultiplexedConnection,
+    client: &ClientModel,
+) -> Result<(), RepoError> {
+    save(connection.clone(), client).await?;
+    save_cnpj(connection.clone(), &client.id, &client.cnpj).await?;
+    save_email(connection, &client.id, &client.email).await?;
+    Ok(())
+}
+
 pub async fn save_client_and_cnpj(
     connection: MultiplexedConnection,
     client: &ClientModel,
 ) -> Result<(), RepoError> {
     save(connection.clone(), client).await?;
     save_cnpj(connection, &client.id, &client.cnpj).await?;
+
+    Ok(())
+}
+
+pub async fn save_client_and_email(
+    connection: MultiplexedConnection,
+    client: &ClientModel,
+) -> Result<(), RepoError> {
+    save(connection.clone(), client).await?;
+    save_email(connection, &client.id, &client.email).await?;
 
     Ok(())
 }
@@ -235,7 +301,7 @@ pub async fn save_refresh_token(
 
     let _: () = cache
         .clone()
-        .set_ex(&token_key, client_id, REFRESH_TOKEN_EXPIRE_TIME) // fixo, nunca renovado depois
+        .set_ex(&token_key, client_id, REFRESH_TOKEN_EXPIRE_TIME)
         .await?;
 
     save_session(cache, client_id, refresh_token).await?;
@@ -309,6 +375,17 @@ async fn remove_cnpj(mut connection: MultiplexedConnection, cnpj: &str) -> Resul
     Ok(())
 }
 
+async fn remove_email(mut connection: MultiplexedConnection, email: &str) -> Result<(), RepoError> {
+    let email_key = format!("client:email:{}", email);
+
+    let _: () = redis::cmd("DEL")
+        .arg(&email_key)
+        .query_async(&mut connection)
+        .await?;
+
+    Ok(())
+}
+
 async fn remove_client(
     mut connection: MultiplexedConnection,
     client_id: &str,
@@ -334,6 +411,21 @@ pub async fn remove_by_cnpj(
     }
 
     remove_cnpj(connection.clone(), cnpj).await?;
+
+    Ok(())
+}
+
+pub async fn remove_by_email(
+    connection: MultiplexedConnection,
+    email: &str,
+) -> Result<(), RepoError> {
+    let id = find_id_by_email(connection.clone(), email).await?;
+
+    if let Some(client_id) = id {
+        remove_client(connection.clone(), &client_id).await?;
+    }
+
+    remove_email(connection.clone(), email).await?;
 
     Ok(())
 }

@@ -1,6 +1,5 @@
 use tcc::{
-    utils::{cripto, jwt},
-    *,
+    utils::{cripto, jwt, mail}, *,
 };
 
 use axum::Router;
@@ -11,6 +10,16 @@ use crate::{
     database::connection::{cache_connection, connection},
     routes::routespaths::create,
 };
+
+struct AppConfig {
+    cert: String,
+    cert_key: String,
+    host: String,
+    port: String,
+    database_url: String,
+    redis_url: String,
+}
+
 
 fn init_tracing() {
     tracing_subscriber::fmt()
@@ -27,13 +36,8 @@ fn init_crypto() {
     cripto::init_mlkem_keys().expect("Falha ao carregar chaves MLKEM PQ");
 }
 
-struct AppConfig {
-    cert: String,
-    cert_key: String,
-    host: String,
-    port: String,
-    database_url: String,
-    redis_url: String,
+fn init_mail() {
+    mail::init_mail_config().expect("Falha ao carregar o serviço de email");
 }
 
 fn load_config() -> AppConfig {
@@ -89,6 +93,7 @@ async fn init(app: Router, config: &AppConfig) {
 async fn main() {
     init_tracing();
     init_crypto();
+    init_mail();
 
     let config = load_config();
     let state = build_state(&config).await;

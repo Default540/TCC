@@ -1,4 +1,4 @@
-use crate::{database::repository::repos::error::RepoError, utils::cripto::CryptoError};
+use crate::{database::repository::repos::error::RepoError, utils::{cripto::CryptoError, mail::MailError}};
 use thiserror::Error;
 
 #[derive(Debug, Error)]
@@ -35,6 +35,12 @@ impl From<RepoError> for ServiceError {
 impl From<CryptoError> for ServiceError {
     fn from(err: CryptoError) -> Self {
         ServiceError::BusinessRule(err.to_string())
+    }
+}
+
+impl From<MailError> for ServiceError {
+    fn from(err: MailError) -> Self {
+        ServiceError::Internal(err.to_string())
     }
 }
 

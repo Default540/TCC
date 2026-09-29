@@ -66,6 +66,31 @@ pub async fn find_by_cnpj(db: &PgPool, cnpj: &str) -> Result<Option<ClientEntity
     Ok(client)
 }
 
+pub async fn find_by_email(db: &PgPool, email: &str) -> Result<Option<ClientEntity>, RepoError> {
+    let client = sqlx::query_as!(
+        ClientEntity,
+        r#"
+        SELECT 
+            id, 
+            cnpj, 
+            name, 
+            password, 
+            email,
+            public_key, 
+            secret_key, 
+            status AS "status!: ClientStatus", 
+            created_at AS "created_at!"
+        FROM clients 
+        WHERE email = $1
+        "#,
+        email
+    )
+    .fetch_optional(db)
+    .await?;
+
+    Ok(client)
+}
+
 pub async fn find_id_by_cnpj(db: &PgPool, cnpj: &str) -> Result<Option<String>, RepoError> {
     let result = sqlx::query_scalar!(
         r#"
