@@ -1,13 +1,13 @@
+use crate::domain::{
+    payloads::dtos::{client_dto::Client, client_subscription_dto::Subscription},
+    services::error::ServiceError,
+};
 use axum::{
     Json,
     http::StatusCode,
     response::{IntoResponse, Response},
 };
-use serde::{Serialize};
-use crate::domain::{
-    payloads::dtos::{client_dto::Client, client_subscription_dto::Subscription},
-    services::error::ServiceError,
-};
+use serde::Serialize;
 
 #[derive(Serialize)]
 #[serde(untagged)]
@@ -77,7 +77,7 @@ impl From<ServiceError> for ApiResponse {
                 tracing::error!(msg);
                 ApiResponse::Error {
                     status: StatusCode::INTERNAL_SERVER_ERROR,
-                    error: "Ops! Algo deu errado".to_string()
+                    error: "Ops! Algo deu errado".to_string(),
                 }
             }
             ServiceError::BusinessRule(msg) => ApiResponse::Error {

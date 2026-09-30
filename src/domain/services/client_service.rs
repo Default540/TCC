@@ -2,23 +2,29 @@ use chrono::Utc;
 use uuid::Uuid;
 
 use crate::{
-    AppState, database::repository::*, domain::{
-        payloads::dtos::{
-            client_dto::Client as ClientDto,
-            client_subscription_dto::Subscription as SubscriptionDto,
-        },
+    AppState,
+    database::repository::*,
+    domain::{
         models::{
             client_model::{Client as ClientModel, ClientStatus},
             client_subscription_abort_model::Abort,
             client_subscription_model::Subscription as SubscriptionModel,
+        },
+        payloads::dtos::{
+            client_dto::Client as ClientDto,
+            client_subscription_dto::Subscription as SubscriptionDto,
         },
         payloads::req,
         services::{
             error::ServiceError,
             shared::{run_blocking, validation_error},
         },
-    }, encrypt_quantum_password, is_password_match, quantum_encrypt, utils::{
-        cripto::{generate_quantum_keys, hash_password, process_external_keys}, jwt::generate_jwt_token, mail::{activation_body, activation_link, send_mail},
+    },
+    encrypt_quantum_password, is_password_match, quantum_encrypt,
+    utils::{
+        cripto::{generate_quantum_keys, hash_password, process_external_keys},
+        jwt::generate_jwt_token,
+        mail::{activation_body, activation_link, send_mail},
     },
 };
 
@@ -76,18 +82,21 @@ pub async fn register(
 
     let active_token = Uuid::new_v4().to_string();
 
-    client_repository::save_active_token(state.cache, &active_token, &client_id)
-        .await?;
+    client_repository::save_active_token(state.cache, &active_token, &client_id).await?;
 
-    if let Err(e) = send_mail(client.email.clone(), "Ative sua conta".to_string(), activation_body(activation_link(active_token)),)
-        .await 
-        {
-            tracing::error!(
-                client_id = %client_id,
-                error = ?e,
-                "Falha ao enviar e-mail de ativação — conta criada mesmo assim"
-            );
-        }
+    if let Err(e) = send_mail(
+        client.email.clone(),
+        "Ative sua conta".to_string(),
+        activation_body(activation_link(active_token)),
+    )
+    .await
+    {
+        tracing::error!(
+            client_id = %client_id,
+            error = ?e,
+            "Falha ao enviar e-mail de ativação — conta criada mesmo assim"
+        );
+    }
 
     Ok("Cliente criado com sucesso".to_string())
 }
@@ -150,35 +159,39 @@ pub async fn login(
     generate_client_session(&mut client, state).await
 }
 
-
-pub async fn resend_mail(
-    client_id: String,
-    state: AppState
-) -> Result<String, ServiceError>{
-
-    let client: ClientModel = client_repository::find(state.cache.clone(), &state.connection, &client_id)
-        .await?
-        .ok_or(ServiceError::invalid_credentials())?
-        .into();
+pub async fn resend_mail(client_id: String, state: AppState) -> Result<String, ServiceError> {
+    let client: ClientModel =
+        client_repository::find(state.cache.clone(), &state.connection, &client_id)
+            .await?
+            .ok_or(ServiceError::invalid_credentials())?
+            .into();
 
     if client.status == ClientStatus::ACTIVE {
-        return Err(ServiceError::BusinessRule("Cliente já esta ativado".to_string()));
+        return Err(ServiceError::BusinessRule(
+            "Cliente já esta ativado".to_string(),
+        ));
     }
 
-    let active_token = match client_repository::find_activation_token_by_id(state.cache.clone(), &client_id).await? {
-        Some(token) => token,
-        None => {
+    let active_token =
+        match client_repository::find_activation_token_by_id(state.cache.clone(), &client_id)
+            .await?
+        {
+            Some(token) => token,
+            None => {
+                let token = Uuid::new_v4().to_string();
 
-            let token = Uuid::new_v4().to_string();
+                client_repository::save_active_token(state.cache, &token, &client_id).await?;
 
-            client_repository::save_active_token(state.cache, &token, &client_id).await?;
+                token
+            }
+        };
 
-            token
-        }
-    };
-
-    send_mail(client.email, "Ative sua conta".to_string(), activation_body(activation_link(active_token)))
-        .await?;
+    send_mail(
+        client.email,
+        "Ative sua conta".to_string(),
+        activation_body(activation_link(active_token)),
+    )
+    .await?;
 
     Ok("Email reenviado".to_string())
 }
@@ -341,7 +354,7 @@ pub async fn update(
     client.name = payload.name.unwrap_or_else(|| client.name.clone());
 
     if let Some(new_pass) = payload.new_password {
-        let password_hash = run_blocking( move || hash_password(&new_pass)).await??;
+        let password_hash = run_blocking(move || hash_password(&new_pass)).await??;
 
         client.password = encrypt_quantum_password!(&password_hash)?;
     }

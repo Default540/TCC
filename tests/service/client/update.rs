@@ -93,7 +93,6 @@ pub async fn test_update_only_password_valid() {
         "Login com a nova senha não é valido"
     );
 
-
     let login_payload = serde_json::json!({
         "cnpj": cnpj,
         "password": original_password

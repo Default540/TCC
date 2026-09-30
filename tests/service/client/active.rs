@@ -1,7 +1,7 @@
 #[path = "../../common/mod.rs"]
 mod common;
 
-use common::{create_unactived_account, spawn_app, generate_valid_cnpj, spawn_app_with_state};
+use common::{create_unactived_account, generate_valid_cnpj, spawn_app, spawn_app_with_state};
 use reqwest::{Client, StatusCode};
 use tcc::database::repository::client_repository;
 
@@ -33,7 +33,10 @@ async fn test_active_success() {
     let (base_url, state) = spawn_app_with_state().await;
     let client = Client::new();
 
-    let cnpj: String = generate_valid_cnpj().chars().filter(|c| c.is_ascii_digit()).collect();
+    let cnpj: String = generate_valid_cnpj()
+        .chars()
+        .filter(|c| c.is_ascii_digit())
+        .collect();
     let password = "SenhaForte123!";
 
     let account =
@@ -45,10 +48,11 @@ async fn test_active_success() {
         account
     );
 
-    let client_id = client_repository::find_id_by_cnpj(state.cache.clone(), &state.connection, &cnpj)
-        .await
-        .expect("Falha ao executar a consulta do id no banco")
-        .expect("Cliente não encontrado para o CNPJ informado");
+    let client_id =
+        client_repository::find_id_by_cnpj(state.cache.clone(), &state.connection, &cnpj)
+            .await
+            .expect("Falha ao executar a consulta do id no banco")
+            .expect("Cliente não encontrado para o CNPJ informado");
 
     let activation_token = client_repository::find_activation_token_by_id(state.cache, &client_id)
         .await
@@ -56,7 +60,10 @@ async fn test_active_success() {
         .expect("Token de ativação não encontrado no Redis");
 
     let active_response = client
-        .get(format!("{}/clients/active?token={}", base_url, activation_token))
+        .get(format!(
+            "{}/clients/active?token={}",
+            base_url, activation_token
+        ))
         .send()
         .await
         .expect("Falha ao enviar requisição de active");

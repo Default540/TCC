@@ -2,8 +2,8 @@ use std::env;
 use std::sync::OnceLock;
 
 use lettre::message::header::ContentType;
-use lettre::transport::smtp::authentication::Credentials;
 use lettre::transport::smtp::AsyncSmtpTransport;
+use lettre::transport::smtp::authentication::Credentials;
 use lettre::{AsyncTransport, Message, Tokio1Executor};
 use thiserror::Error;
 
@@ -38,7 +38,6 @@ pub struct MailConfig {
 static MAIL_CONFIG: OnceLock<MailConfig> = OnceLock::new();
 
 pub fn init_mail_config() -> Result<(), MailError> {
-
     if MAIL_CONFIG.get().is_some() {
         return Ok(());
     }
@@ -50,34 +49,44 @@ pub fn init_mail_config() -> Result<(), MailError> {
         .map_err(|e| MailError::KeyLoad(format!("Falha ao ler senha de e-mail em {path}: {e}")))?;
 
     let config = MailConfig {
-        app_url: env::var("APP_URL").map_err(|_| MailError::KeyLoad("APP_URL não definida".into()))?,
-        from: env::var("MAIL_FROM").map_err(|_| MailError::KeyLoad("MAIL_FROM não definida".into()))?,
-        service: env::var("MAIL_SERVICE").map_err(|_| MailError::KeyLoad("MAIL_SERVICE não definida".into()))?,
+        app_url: env::var("APP_URL")
+            .map_err(|_| MailError::KeyLoad("APP_URL não definida".into()))?,
+        from: env::var("MAIL_FROM")
+            .map_err(|_| MailError::KeyLoad("MAIL_FROM não definida".into()))?,
+        service: env::var("MAIL_SERVICE")
+            .map_err(|_| MailError::KeyLoad("MAIL_SERVICE não definida".into()))?,
         password: raw.trim().to_string(),
     };
 
-    MAIL_CONFIG.set(config).map_err(|_| MailError::KeyLoad("Mail config já inicializada".into()))
+    MAIL_CONFIG
+        .set(config)
+        .map_err(|_| MailError::KeyLoad("Mail config já inicializada".into()))
 }
 
 fn mail_config() -> &'static MailConfig {
-    MAIL_CONFIG.get().expect("init_mail_config() precisa rodar antes de enviar e-mail")
+    MAIL_CONFIG
+        .get()
+        .expect("init_mail_config() precisa rodar antes de enviar e-mail")
 }
 
-pub async fn send_mail(
-    to: String,
-    subject: String,
-    body: String,
-) -> Result<(), MailError>{
-
+pub async fn send_mail(to: String, subject: String, body: String) -> Result<(), MailError> {
     let config = mail_config();
-    let email = Message::builder().from(config.from.parse()?).to(to.parse()?)
-        .subject(subject).header(ContentType::TEXT_HTML).body(body)?;
+    let email = Message::builder()
+        .from(config.from.parse()?)
+        .to(to.parse()?)
+        .subject(subject)
+        .header(ContentType::TEXT_HTML)
+        .body(body)?;
 
     let mailer: AsyncSmtpTransport<Tokio1Executor> = if config.service == "mailpit" {
-        AsyncSmtpTransport::<Tokio1Executor>::builder_dangerous("host.docker.internal").port(1025).build()
+        AsyncSmtpTransport::<Tokio1Executor>::builder_dangerous("host.docker.internal")
+            .port(1025)
+            .build()
     } else {
         let creds = Credentials::new(config.from.clone(), config.password.clone());
-        AsyncSmtpTransport::<Tokio1Executor>::relay(&config.service)?.credentials(creds).build()
+        AsyncSmtpTransport::<Tokio1Executor>::relay(&config.service)?
+            .credentials(creds)
+            .build()
     };
 
     mailer.send(email).await.map_err(MailError::SmtpConfig)?;
@@ -88,8 +97,7 @@ pub fn activation_link(token: String) -> String {
     format!("{}/clients/active?token={}", mail_config().app_url, token)
 }
 
-pub fn activation_body(link: String) -> String{
-    
+pub fn activation_body(link: String) -> String {
     format!(
         r#"
         <div style="font-family: Arial, sans-serif; color: #333;">

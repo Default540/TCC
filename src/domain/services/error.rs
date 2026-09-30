@@ -1,4 +1,7 @@
-use crate::{database::repository::repos::error::RepoError, utils::{cripto::CryptoError, mail::MailError}};
+use crate::{
+    database::repository::repos::error::RepoError,
+    utils::{cripto::CryptoError, mail::MailError},
+};
 use thiserror::Error;
 
 #[derive(Debug, Error)]

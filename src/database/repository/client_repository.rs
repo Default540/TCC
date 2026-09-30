@@ -59,8 +59,6 @@ pub async fn find_by_email(
     db: &PgPool,
     email: &str,
 ) -> Result<Option<ClientEntity>, RepoError> {
-
-
     if let Some(client) = client_redis_repository::find_by_email(cache.clone(), email).await? {
         return Ok(Some(client));
     }
@@ -202,7 +200,11 @@ pub async fn save_subscription(
     Ok(())
 }
 
-pub async fn save_active_token(cache: MultiplexedConnection, token: &str, client_id: &str) -> Result<(), RepoError>{
+pub async fn save_active_token(
+    cache: MultiplexedConnection,
+    token: &str,
+    client_id: &str,
+) -> Result<(), RepoError> {
     client_redis_repository::save_id_by_active_token(cache.clone(), token, client_id).await?;
     client_redis_repository::save_active_token_by_id(cache, token, client_id).await?;
     Ok(())

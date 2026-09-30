@@ -1,7 +1,9 @@
-use std::net::SocketAddr;
 use rand::RngExt;
+use std::net::SocketAddr;
 use tcc::{
-    AppState, database::repository::client_repository, utils::{cripto, jwt, mail},
+    AppState,
+    database::repository::client_repository,
+    utils::{cripto, jwt, mail},
 };
 
 #[allow(dead_code)]
@@ -29,7 +31,12 @@ pub async fn spawn_app_init() -> (String, AppState) {
     let addr = listener.local_addr().unwrap();
 
     tokio::spawn(async move {
-        axum::serve(listener, app.into_make_service_with_connect_info::<SocketAddr>()).await.unwrap();
+        axum::serve(
+            listener,
+            app.into_make_service_with_connect_info::<SocketAddr>(),
+        )
+        .await
+        .unwrap();
     });
 
     (format!("http://{}", addr), state)

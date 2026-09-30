@@ -227,7 +227,6 @@ async fn save_cnpj(
     Ok(())
 }
 
-
 async fn save_email(
     mut connection: MultiplexedConnection,
     client_id: &str,
@@ -240,7 +239,6 @@ async fn save_email(
 
     Ok(())
 }
-
 
 pub async fn save_client_with_email_and_cnpj(
     connection: MultiplexedConnection,

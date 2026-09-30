@@ -1,5 +1,6 @@
 use tcc::{
-    utils::{cripto, jwt, mail}, *,
+    utils::{cripto, jwt, mail},
+    *,
 };
 
 use axum::Router;
@@ -19,7 +20,6 @@ struct AppConfig {
     database_url: String,
     redis_url: String,
 }
-
 
 fn init_tracing() {
     tracing_subscriber::fmt()

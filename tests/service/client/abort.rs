@@ -1,6 +1,9 @@
 #[path = "../../common/mod.rs"]
 mod common;
-use common::{create_actived_and_subscripted_account, spawn_app_with_state, create_unactived_account, spawn_app};
+use common::{
+    create_actived_and_subscripted_account, create_unactived_account, spawn_app,
+    spawn_app_with_state,
+};
 use reqwest::{Client, StatusCode};
 
 use crate::service::client::abort::common::generate_valid_cnpj;
@@ -65,18 +68,12 @@ pub async fn test_abort_success() {
     let (base_url, state) = spawn_app_with_state().await;
     let client = Client::new();
 
-
     let cnpj = generate_valid_cnpj();
     let password = "SenhaForte123!";
 
-    let jwt = create_actived_and_subscripted_account(
-        Some(cnpj),
-        None,
-        password,
-        base_url.clone(),
-        state,
-    )
-    .await;
+    let jwt =
+        create_actived_and_subscripted_account(Some(cnpj), None, password, base_url.clone(), state)
+            .await;
 
     let token = jwt["token"]
         .as_str()

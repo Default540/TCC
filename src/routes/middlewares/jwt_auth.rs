@@ -132,7 +132,13 @@ use axum::{
 };
 
 use crate::{
-    AppState, database::repository::client_repository, domain::{models::client_model::{Client, ClientStatus}, payloads::res::ApiResponse}, utils::jwt,
+    AppState,
+    database::repository::client_repository,
+    domain::{
+        models::client_model::{Client, ClientStatus},
+        payloads::res::ApiResponse,
+    },
+    utils::jwt,
 };
 
 pub async fn require_auth(
@@ -140,7 +146,6 @@ pub async fn require_auth(
     mut req: Request,
     next: Next,
 ) -> Result<Response, Response> {
-
     let auth_header = req
         .headers()
         .get(header::AUTHORIZATION)
@@ -148,20 +153,20 @@ pub async fn require_auth(
         .ok_or_else(|| {
             tracing::warn!("Cabeçalho Authorization ausente");
 
-            ApiResponse::Error { 
-                status: StatusCode::UNAUTHORIZED, 
-                error: "Token de autorização ausente".to_string() 
-            }.into_response()
+            ApiResponse::Error {
+                status: StatusCode::UNAUTHORIZED,
+                error: "Token de autorização ausente".to_string(),
+            }
+            .into_response()
         })?;
 
     if !auth_header.starts_with("Bearer ") {
         tracing::warn!("Formato de Token inválido");
-        return Err(
-            ApiResponse::Error { 
-                status: StatusCode::UNAUTHORIZED, 
-                error: "Formato de token inválido".to_string() 
-            }.into_response()
-        )
+        return Err(ApiResponse::Error {
+            status: StatusCode::UNAUTHORIZED,
+            error: "Formato de token inválido".to_string(),
+        }
+        .into_response());
     }
 
     let token = &auth_header[7..];
@@ -169,10 +174,11 @@ pub async fn require_auth(
     let claims = jwt::validate_pqc_jwt(token).map_err(|e| {
         tracing::warn!(error = ?e, "Falha na validação do JWT PQC");
 
-        ApiResponse::Error { 
-            status: StatusCode::UNAUTHORIZED, 
-            error: "Token inválido ou expirado".to_string() 
-        }.into_response()
+        ApiResponse::Error {
+            status: StatusCode::UNAUTHORIZED,
+            error: "Token inválido ou expirado".to_string(),
+        }
+        .into_response()
     })?;
 
     let aborted_at = client_repository::find_blocked_time(state.cache, &claims.sub)
@@ -187,12 +193,11 @@ pub async fn require_auth(
                 aborted_at = aborted_timestamp,
                 "JWT gerado antes do abort — bloqueado"
             );
-            return Err(
-                ApiResponse::Error { 
-                    status: StatusCode::UNAUTHORIZED, 
-                    error: "Sessão revogada. Faça login novamente.".to_string() 
-                }.into_response()
-            )
+            return Err(ApiResponse::Error {
+                status: StatusCode::UNAUTHORIZED,
+                error: "Sessão revogada. Faça login novamente.".to_string(),
+            }
+            .into_response());
         }
     }
 
@@ -211,31 +216,28 @@ pub async fn client_active(
         match client_repository::find(state.cache, &state.connection, &client_id).await {
             Ok(Some(client)) => client,
             Ok(None) => {
-                return Err(
-                    ApiResponse::Error { 
-                        status: StatusCode::UNAUTHORIZED, 
-                        error: "Cliente não encontrado".to_string() 
-                    }.into_response()
-                )
+                return Err(ApiResponse::Error {
+                    status: StatusCode::UNAUTHORIZED,
+                    error: "Cliente não encontrado".to_string(),
+                }
+                .into_response());
             }
             Err(_) => {
-                return Err(
-                    ApiResponse::Error { 
-                        status: StatusCode::INTERNAL_SERVER_ERROR, 
-                        error: "Ops! Algo deu errado".to_string() 
-                    }.into_response()
-                )
+                return Err(ApiResponse::Error {
+                    status: StatusCode::INTERNAL_SERVER_ERROR,
+                    error: "Ops! Algo deu errado".to_string(),
+                }
+                .into_response());
             }
         }
         .into();
 
     if client.status != ClientStatus::ACTIVE {
-        return Err(
-            ApiResponse::Error { 
-                status: StatusCode::FORBIDDEN, 
-                error: "Acesso negado: conta não está ativa".to_string() 
-            }.into_response()
-        )
+        return Err(ApiResponse::Error {
+            status: StatusCode::FORBIDDEN,
+            error: "Acesso negado: conta não está ativa".to_string(),
+        }
+        .into_response());
     }
 
     Ok(next.run(req).await)

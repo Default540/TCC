@@ -1,7 +1,7 @@
 #[path = "../../common/mod.rs"]
 mod common;
 
-use common::{spawn_app, generate_valid_email, generate_valid_cnpj};
+use common::{generate_valid_cnpj, generate_valid_email, spawn_app};
 use reqwest::{Client, StatusCode};
 
 #[tokio::test]
@@ -37,7 +37,6 @@ async fn test_register_success_formated() {
     let base_url = spawn_app().await;
     let client = Client::new();
 
-
     let cnpj = generate_valid_cnpj();
 
     let email = generate_valid_email();
@@ -72,7 +71,10 @@ async fn test_register_success_unformated() {
     let base_url = spawn_app().await;
     let client = Client::new();
 
-    let cnpj: String = generate_valid_cnpj().chars().filter(|c| c.is_ascii_digit()).collect();
+    let cnpj: String = generate_valid_cnpj()
+        .chars()
+        .filter(|c| c.is_ascii_digit())
+        .collect();
 
     let register_payload = serde_json::json!({
         "cnpj": cnpj,

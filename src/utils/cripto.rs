@@ -90,7 +90,6 @@ pub fn kem_ctx() -> Result<&'static Kem, CryptoError> {
 }
 
 fn argon2_instance() -> Argon2<'static> {
-
     let m_cost = 19 * 1024;
     let t_cost = 2;
     let p_cost = 1;

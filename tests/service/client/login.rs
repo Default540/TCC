@@ -1,7 +1,7 @@
 #[path = "../../common/mod.rs"]
 mod common;
 
-use common::{create_unactived_account, spawn_app, generate_valid_cnpj};
+use common::{create_unactived_account, generate_valid_cnpj, spawn_app};
 use reqwest::{Client, StatusCode};
 
 use crate::service::client::login::common::generate_valid_email;
@@ -38,7 +38,6 @@ async fn test_login_success() {
     );
 }
 
-
 #[tokio::test]
 async fn test_login_by_email_success() {
     let base_url = spawn_app().await;
@@ -72,7 +71,6 @@ async fn test_login_by_email_success() {
     );
 }
 
-
 #[tokio::test]
 async fn test_login_fail() {
     let base_url = spawn_app().await;
@@ -101,7 +99,6 @@ async fn test_login_fail() {
         body.get("error")
     );
 }
-
 
 #[tokio::test]
 async fn test_login_with_only_invalid_cnpj_fail() {
