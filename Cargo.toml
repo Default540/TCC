@@ -17,10 +17,12 @@ rand = "0.10.2"
 
 [dependencies]
 
-lettre = { version = "0.11", features = [
+lettre = { version = "0.11", default-features = false, features = [
     "builder",
     "hostname",
     "smtp-transport",
+    "tokio1",
+    "tokio1-rustls-tls",
     "pool",
     "rustls",
     "aws-lc-rs",

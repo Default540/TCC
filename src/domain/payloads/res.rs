@@ -3,52 +3,68 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, Response},
 };
-
+use serde::{Serialize};
 use crate::domain::{
-    dtos::{client_dto::Client, client_subscription_dto::Subscription},
+    payloads::dtos::{client_dto::Client, client_subscription_dto::Subscription},
     services::error::ServiceError,
 };
 
+#[derive(Serialize)]
+#[serde(untagged)]
 pub enum ApiResponse {
     ValidateResponse {
+        #[serde(skip_serializing)]
         status: StatusCode,
         valid: bool,
     },
     EncryptResponse {
+        #[serde(skip_serializing)]
         status: StatusCode,
         password: String,
     },
     LoginResponse {
+        #[serde(skip_serializing)]
         status: StatusCode,
         client: Client,
         token: String,
+        #[serde(skip_serializing_if = "Option::is_none")]
         refresh_token: Option<String>,
+        #[serde(skip_serializing_if = "Option::is_none")]
         subscription: Option<Subscription>,
     },
     RefreshResponse {
+        #[serde(skip_serializing)]
         status: StatusCode,
         client: Client,
         token: String,
+        #[serde(skip_serializing_if = "Option::is_none")]
         refresh_token: Option<String>,
+        #[serde(skip_serializing_if = "Option::is_none")]
         subscription: Option<Subscription>,
     },
     UpdateResponse {
+        #[serde(skip_serializing)]
         status: StatusCode,
         client: Client,
         token: String,
+        #[serde(skip_serializing_if = "Option::is_none")]
         refresh_token: Option<String>,
+        #[serde(skip_serializing_if = "Option::is_none")]
         subscription: Option<Subscription>,
     },
     ExportKeysResponse {
+        #[serde(skip_serializing)]
         status: StatusCode,
         private_key: Vec<u8>,
         public_key: Vec<u8>,
     },
     Success {
+        #[serde(skip_serializing)]
         status: StatusCode,
         message: String,
     },
     Error {
+        #[serde(skip_serializing)]
         status: StatusCode,
         error: String,
     },
@@ -61,7 +77,7 @@ impl From<ServiceError> for ApiResponse {
                 tracing::error!(msg);
                 ApiResponse::Error {
                     status: StatusCode::INTERNAL_SERVER_ERROR,
-                    error: "Ops! Algo deu errado".to_string(),
+                    error: "Ops! Algo deu errado".to_string()
                 }
             }
             ServiceError::BusinessRule(msg) => ApiResponse::Error {
@@ -86,56 +102,17 @@ impl From<ServiceError> for ApiResponse {
 
 impl IntoResponse for ApiResponse {
     fn into_response(self) -> Response {
-        match self {
-            ApiResponse::ValidateResponse { valid, status } => {
-                let body = serde_json::json!({ "valid": valid });
-                (status, Json(body)).into_response()
-            }
-            ApiResponse::EncryptResponse { password, status } => {
-                let body = serde_json::json!({ "password": password });
-                (status, Json(body)).into_response()
-            }
-            ApiResponse::LoginResponse {
-                status,
-                client,
-                token,
-                refresh_token,
-                subscription,
-            }
-            | ApiResponse::UpdateResponse {
-                status,
-                client,
-                token,
-                refresh_token,
-                subscription,
-            }
-            | ApiResponse::RefreshResponse {
-                status,
-                client,
-                token,
-                refresh_token,
-                subscription,
-            } => {
-                let body = serde_json::json!({ "client": client, "token": token, "refresh_token": refresh_token, "subscription": subscription });
-                (status, Json(body)).into_response()
-            }
-            ApiResponse::ExportKeysResponse {
-                status,
-                private_key,
-                public_key,
-            } => {
-                let body =
-                    serde_json::json!({"private_key": private_key, "public_key": public_key});
-                (status, Json(body)).into_response()
-            }
-            ApiResponse::Success { status, message } => {
-                let body = serde_json::json!({"status": "success", "message": message});
-                (status, Json(body)).into_response()
-            }
-            ApiResponse::Error { status, error } => {
-                let body = serde_json::json!({"status": "error", "error": error });
-                (status, Json(body)).into_response()
-            }
-        }
+        let status = match &self {
+            ApiResponse::ValidateResponse { status, .. } => *status,
+            ApiResponse::EncryptResponse { status, .. } => *status,
+            ApiResponse::LoginResponse { status, .. } => *status,
+            ApiResponse::RefreshResponse { status, .. } => *status,
+            ApiResponse::UpdateResponse { status, .. } => *status,
+            ApiResponse::ExportKeysResponse { status, .. } => *status,
+            ApiResponse::Success { status, .. } => *status,
+            ApiResponse::Error { status, .. } => *status,
+        };
+
+        (status, Json(self)).into_response()
     }
 }

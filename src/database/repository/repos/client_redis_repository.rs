@@ -182,7 +182,7 @@ pub async fn find_blocked_time(
     Ok(value.and_then(|v| v.parse::<i64>().ok()))
 }
 
-pub async fn find_request_use_limite(
+pub async fn find_request_use_limit(
     mut connection: MultiplexedConnection,
     client_id: &str,
 ) -> Result<u8, RepoError> {

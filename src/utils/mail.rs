@@ -3,7 +3,8 @@ use std::sync::OnceLock;
 
 use lettre::message::header::ContentType;
 use lettre::transport::smtp::authentication::Credentials;
-use lettre::{Message, SmtpTransport, Transport};
+use lettre::transport::smtp::AsyncSmtpTransport;
+use lettre::{AsyncTransport, Message, Tokio1Executor};
 use thiserror::Error;
 
 #[derive(Debug, Error)]

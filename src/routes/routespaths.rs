@@ -1,7 +1,7 @@
 use crate::{
     AppState,
     controller::{client_controller, crypto_controller},
-    routes::middlewares::jwt_auth::{client_active, require_auth},
+    routes::middlewares::{jwt_auth, rate_limit},
 };
 
 use axum::{
@@ -10,49 +10,38 @@ use axum::{
 };
 
 pub fn create(state: AppState) -> Router<AppState> {
-    let public_routes = Router::new()
+    
+    let ilimited_routes = Router::new()
+        .route("/crypto/password/encrypt", post(crypto_controller::encrypt_password))
+        .route("/crypto/password/validate", post(crypto_controller::validate_password))
+        .route_layer(middleware::from_fn_with_state(state.clone(), jwt_auth::require_auth));
+
+    let limited_public_routes = Router::new()
         .route("/clients", post(client_controller::register))
         .route("/login", post(client_controller::login))
         .route("/clients/active", get(client_controller::active))
-        .route("/login/refresh", post(client_controller::refresh));
+        .route("/login/refresh", post(client_controller::refresh))
+        .route_layer(middleware::from_fn_with_state(state.clone(), rate_limit::ip_rate_limit));
 
-    let root_authenticated_routes = Router::new()
-        .route(
-            "/clients/me",
-            patch(client_controller::update).delete(client_controller::delete),
-        )
-        .route(
-            "/clients/me/keys/export",
-            post(crypto_controller::export_keys),
-        )
-        .route_layer(middleware::from_fn_with_state(state.clone(), require_auth));
+    let limited_authenticated_and_actived_routes = Router::new()
+        .route("/clients/me/subscription/abort", post(client_controller::abort))
+        .route("/clients/me/subscription", post(client_controller::register_subscription))
+        .route("/clients/me/subscription/extend", post(client_controller::extend_subscription))
+        .route_layer(middleware::from_fn_with_state(state.clone(), jwt_auth::client_active))
+        .route_layer(middleware::from_fn_with_state(state.clone(), jwt_auth::require_auth))
+        .route_layer(middleware::from_fn_with_state(state.clone(), rate_limit::ip_rate_limit));
 
-    let actived_and_authenticated_routes = Router::new()
-        .route(
-            "/crypto/password/encrypt",
-            post(crypto_controller::encrypt_password),
-        )
-        .route(
-            "/crypto/password/validate",
-            post(crypto_controller::validate_password),
-        )
-        .route(
-            "/clients/me/subscription/abort",
-            post(client_controller::abort),
-        )
-        .route(
-            "/clients/me/subscription",
-            post(client_controller::register_subscription),
-        )
-        .route(
-            "/clients/me/subscription/extend",
-            post(client_controller::extend_subscription),
-        )
-        .route_layer(middleware::from_fn_with_state(state.clone(), client_active))
-        .route_layer(middleware::from_fn_with_state(state.clone(), require_auth));
+    let limited_authenticated_routes = Router::new()
+        .route("/clients/me", patch(client_controller::update).delete(client_controller::delete))
+        .route("/clients/me/resend", post(client_controller::resend_mail))
+        .route("/clients/me/keys/export", post(crypto_controller::export_keys))
+        .route_layer(middleware::from_fn_with_state(state.clone(), jwt_auth::require_auth))
+        .route_layer(middleware::from_fn_with_state(state.clone(), rate_limit::ip_rate_limit));
+
 
     Router::new()
-        .merge(actived_and_authenticated_routes)
-        .merge(root_authenticated_routes)
-        .merge(public_routes)
+        .merge(ilimited_routes)
+        .merge(limited_authenticated_routes)
+        .merge(limited_public_routes)
+        .merge(limited_authenticated_and_actived_routes)
 }

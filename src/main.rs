@@ -84,7 +84,7 @@ async fn init(app: Router, config: &AppConfig) {
     tracing::info!("Servidor rodando em https://{}", addr);
 
     axum_server::bind_rustls(addr, tls_config)
-        .serve(app.into_make_service())
+        .serve(app.into_make_service_with_connect_info::<SocketAddr>())
         .await
         .expect("Falha ao iniciar o servidor — porta já em uso?");
 }

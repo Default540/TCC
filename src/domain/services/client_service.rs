@@ -3,7 +3,7 @@ use uuid::Uuid;
 
 use crate::{
     AppState, database::repository::*, domain::{
-        dtos::{
+        payloads::dtos::{
             client_dto::Client as ClientDto,
             client_subscription_dto::Subscription as SubscriptionDto,
         },
@@ -79,11 +79,15 @@ pub async fn register(
     client_repository::save_active_token(state.cache, &active_token, &client_id)
         .await?;
 
-    let _ = send_mail(
-        client.email, 
-        "Ative sua conta".to_string(), 
-        activation_body(activation_link(active_token)),
-    ).await?;
+    if let Err(e) = send_mail(client.email.clone(), "Ative sua conta".to_string(), activation_body(activation_link(active_token)),)
+        .await 
+        {
+            tracing::error!(
+                client_id = %client_id,
+                error = ?e,
+                "Falha ao enviar e-mail de ativação — conta criada mesmo assim"
+            );
+        }
 
     Ok("Cliente criado com sucesso".to_string())
 }
@@ -105,7 +109,7 @@ pub async fn login(
         (None, Some(email)) => {
             client_repository::find_by_email(state.cache.clone(), &state.connection, email)
                 .await?
-                .ok_or_else(|| ServiceError::invalid_credentials())?
+                .ok_or(ServiceError::invalid_credentials())?
                 .into()
         }
         (None, None) => {
@@ -115,7 +119,14 @@ pub async fn login(
         }
     };
 
-    if !is_password_match!(&payload.password, &client.password) {
+    let password_is_valid = run_blocking({
+        let password = payload.password.clone();
+        let stored = client.password.clone();
+        move || is_password_match!(&password, &stored)
+    })
+    .await?;
+
+    if !password_is_valid {
         return Err(ServiceError::invalid_credentials());
     }
 
@@ -137,6 +148,39 @@ pub async fn login(
     }
 
     generate_client_session(&mut client, state).await
+}
+
+
+pub async fn resend_mail(
+    client_id: String,
+    state: AppState
+) -> Result<String, ServiceError>{
+
+    let client: ClientModel = client_repository::find(state.cache.clone(), &state.connection, &client_id)
+        .await?
+        .ok_or(ServiceError::invalid_credentials())?
+        .into();
+
+    if client.status == ClientStatus::ACTIVE {
+        return Err(ServiceError::BusinessRule("Cliente já esta ativado".to_string()));
+    }
+
+    let active_token = match client_repository::find_activation_token_by_id(state.cache.clone(), &client_id).await? {
+        Some(token) => token,
+        None => {
+
+            let token = Uuid::new_v4().to_string();
+
+            client_repository::save_active_token(state.cache, &token, &client_id).await?;
+
+            token
+        }
+    };
+
+    send_mail(client.email, "Ative sua conta".to_string(), activation_body(activation_link(active_token)))
+        .await?;
+
+    Ok("Email reenviado".to_string())
 }
 
 pub async fn refresh(

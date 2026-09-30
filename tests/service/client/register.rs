@@ -27,8 +27,7 @@ async fn test_register_fail() {
     assert_eq!(
         status,
         StatusCode::BAD_REQUEST,
-        "Esperava status 400. Resposta da API -> status: {:?}, error: {:?}",
-        body.get("status"),
+        "Esperava status 400 Created: {:?}",
         body.get("error")
     );
 }
@@ -38,17 +37,24 @@ async fn test_register_success_formated() {
     let base_url = spawn_app().await;
     let client = Client::new();
 
+
+    let cnpj = generate_valid_cnpj();
+
+    let email = generate_valid_email();
+
+    let register_payload = serde_json::json!({
+        "cnpj": &cnpj,
+        "name": "Empresa Teste",
+        "email": &email,
+        "password": "@SenhaValida123!"
+    });
+
     let response = client
         .post(&format!("{}/clients", base_url))
-        .json(&serde_json::json!({
-            "cnpj": generate_valid_cnpj(),
-            "name": "Empresa Teste",
-            "email": generate_valid_email(),
-            "password": "SenhaForte123!"
-        }))
+        .json(&register_payload)
         .send()
         .await
-        .expect("Falha ao enviar requisição HTTP");
+        .expect("Falha ao registrar empresa");
 
     let status = response.status();
     let body: serde_json::Value = response.json().await.unwrap();
@@ -57,13 +63,6 @@ async fn test_register_success_formated() {
         status,
         StatusCode::CREATED,
         "Esperava status 201 Created: {:?}",
-        body.get("error")
-    );
-
-    assert_eq!(
-        body["status"].as_str().unwrap(),
-        "success",
-        "Cliente não foi criado: {:?}",
         body.get("error")
     );
 }
@@ -75,14 +74,16 @@ async fn test_register_success_unformated() {
 
     let cnpj: String = generate_valid_cnpj().chars().filter(|c| c.is_ascii_digit()).collect();
 
+    let register_payload = serde_json::json!({
+        "cnpj": cnpj,
+        "name": "Empresa Teste",
+        "email": generate_valid_email(),
+        "password": "@SenhaValida123!"
+    });
+
     let response = client
         .post(&format!("{}/clients", base_url))
-        .json(&serde_json::json!({
-            "cnpj": cnpj,
-            "name": "Empresa Teste",
-            "email": generate_valid_email(),
-            "password": "SenhaForte123!"
-        }))
+        .json(&register_payload)
         .send()
         .await
         .expect("Falha ao enviar requisição HTTP");
@@ -94,13 +95,6 @@ async fn test_register_success_unformated() {
         status,
         StatusCode::CREATED,
         "Esperava status 201 Created: {:?}",
-        body.get("error")
-    );
-
-    assert_eq!(
-        body["status"].as_str().unwrap(),
-        "success",
-        "Cliente não foi criado: {:?}",
         body.get("error")
     );
 }

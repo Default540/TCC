@@ -159,11 +159,11 @@ pub async fn find_blocked_time(
     client_redis_repository::find_blocked_time(cache, uuid).await
 }
 
-pub async fn find_request_use_limite(
+pub async fn find_request_use_limit(
     cache: MultiplexedConnection,
     uuid: &str,
 ) -> Result<u8, RepoError> {
-    client_redis_repository::find_request_use_limite(cache, uuid).await
+    client_redis_repository::find_request_use_limit(cache, uuid).await
 }
 
 pub async fn save(

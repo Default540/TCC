@@ -1,8 +1,7 @@
+use std::net::SocketAddr;
 use rand::RngExt;
 use tcc::{
-    AppState,
-    database::repository::client_repository,
-    utils::{cripto, jwt},
+    AppState, database::repository::client_repository, utils::{cripto, jwt, mail},
 };
 
 #[allow(dead_code)]
@@ -24,12 +23,13 @@ pub async fn spawn_app_init() -> (String, AppState) {
 
     jwt::init_mldsa_keys().expect("Falha ao carregar chaves JWT PQ");
     cripto::init_mlkem_keys().expect("Falha ao carregar chaves MLKEM PQ");
+    mail::init_mail_config().expect("Falha ao carregar serviço de email");
 
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
 
     tokio::spawn(async move {
-        axum::serve(listener, app).await.unwrap();
+        axum::serve(listener, app.into_make_service_with_connect_info::<SocketAddr>()).await.unwrap();
     });
 
     (format!("http://{}", addr), state)

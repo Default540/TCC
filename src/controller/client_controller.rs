@@ -58,6 +58,19 @@ pub async fn refresh(
     }
 }
 
+pub async fn resend_mail(
+    State(state): State<AppState>,
+    Extension(user_id): Extension<String>,
+) -> impl IntoResponse {
+    match client_service::resend_mail(user_id, state).await {
+        Ok(message) => ApiResponse::Success { 
+            status: StatusCode::OK, 
+            message
+        },
+        Err(error) => error.into()
+    }
+}
+
 pub async fn active(
     Query(params): Query<req::ActivateQueryRequest>,
     State(state): State<AppState>,

@@ -1,15 +1,9 @@
 use oqs::kem::{PublicKey, SecretKey};
 
 use crate::{
-    AppState,
-    database::repository::client_repository,
-    domain::{
-        models::client_model::Client,
-        payloads::req,
-        services::{error::ServiceError, shared::validation_error},
-    },
-    encrypt_quantum_password, is_password_match, quantum_decrypt,
-    utils::cripto::{hash_password, kem_ctx},
+    AppState, database::repository::client_repository, domain::{
+        models::{client_model::Client, client_subscription_model::Subscription}, payloads::req, services::{error::ServiceError, shared::validation_error},
+    }, encrypt_quantum_password, is_password_match, quantum_decrypt, utils::cripto::{hash_password, kem_ctx},
 };
 
 const MAX_FREE_REQUESTS: u8 = 10;
@@ -26,12 +20,19 @@ pub async fn generate_quantum_password_crypto(
             .await?
             .ok_or(ServiceError::invalid_credentials())?
             .into();
+    
+    let subscription: Option<Subscription> = match client_repository::find_active_subscription(&state.connection, &user_id).await? {
+        Some(sub) => Some(sub.into()),
+        None => None,
+    };
 
-    let total_requests =
-        client_repository::find_request_use_limite(state.cache, &client.id).await?;
-
-    if total_requests > MAX_FREE_REQUESTS {
-        return Err(ServiceError::rate_limit_exceeded());
+    if subscription.is_none() {
+        let total_requests =
+            client_repository::find_request_use_limit(state.cache, &client.id).await?;
+    
+        if total_requests > MAX_FREE_REQUESTS{
+            return Err(ServiceError::rate_limit_exceeded());
+        }
     }
 
     let kem = kem_ctx()?;
@@ -63,13 +64,19 @@ pub async fn match_password_crypto(
             .ok_or(ServiceError::invalid_credentials())?
             .into();
 
-    let total_requests =
-        client_repository::find_request_use_limite(state.cache, &client.id).await?;
+    let subscription: Option<Subscription> = match client_repository::find_active_subscription(&state.connection, &user_id).await? {
+        Some(sub) => Some(sub.into()),
+        None => None,
+    };
 
-    if total_requests > MAX_FREE_REQUESTS {
-        return Err(ServiceError::rate_limit_exceeded());
+    if subscription.is_none() {
+        let total_requests =
+            client_repository::find_request_use_limit(state.cache, &client.id).await?;
+    
+        if total_requests > MAX_FREE_REQUESTS{
+            return Err(ServiceError::rate_limit_exceeded());
+        }
     }
-
     let kem = kem_ctx()?;
 
     let secret_key_bytes = quantum_decrypt!(client.secret_key)?;

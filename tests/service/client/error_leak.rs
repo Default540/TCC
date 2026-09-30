@@ -46,8 +46,6 @@ async fn test_register_leaks_internal_db_error_today() {
         _ => panic!("Esperava uma resposta de erro (ApiResponse::Error)"),
     };
 
-    println!(">>> MENSAGEM RETORNADA PELA API: [{}]", message);
-
     assert_eq!(status, axum::http::StatusCode::INTERNAL_SERVER_ERROR);
 
     let leaks_internal_details = message.to_lowercase().contains("erro ao conectar no banco");
