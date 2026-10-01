@@ -16,9 +16,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \
     && rm -rf /var/lib/apt/lists/*
 
-# 2. Instala o cargo-binstall para baixar o sqlx-cli pronto (evita compilar do zero)
-RUN curl -L --proto '=https' --tlsv1.2 -sSf https://raw.githubusercontent.com/cargo-bins/cargo-binstall/main/install-from-gh-release-via-binstall.sh | bash && \
-    cargo binstall --no-confirm sqlx-cli --no-default-features --features postgres
+RUN cargo install sqlx-cli --no-default-features --features postgres
 
 # 3. Copia arquivos de configuração e metadados
 COPY .cargo ./.cargo
