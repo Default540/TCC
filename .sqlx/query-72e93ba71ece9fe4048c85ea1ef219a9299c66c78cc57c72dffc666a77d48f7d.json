@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n        SELECT \n            id, \n            client_subscription_id, \n            abort_at, \n            closed_at, \n            created_at\n        FROM client_abort_subscription\n        WHERE client_subscription_id = $1\n        ORDER BY abort_at DESC\n        LIMIT 1\n        ",
+  "query": "\n        SELECT \n            id, \n            client_id, \n            abort_at, \n            closed_at, \n            created_at\n        FROM client_abort\n        WHERE client_id = $1\n        ORDER BY abort_at DESC\n        LIMIT 1\n        ",
   "describe": {
     "columns": [
       {
@@ -9,19 +9,19 @@
         "type_info": "Uuid",
         "origin": {
           "Table": {
-            "table": "client_abort_subscription",
+            "table": "client_abort",
             "name": "id"
           }
         }
       },
       {
         "ordinal": 1,
-        "name": "client_subscription_id",
+        "name": "client_id",
         "type_info": "Varchar",
         "origin": {
           "Table": {
-            "table": "client_abort_subscription",
-            "name": "client_subscription_id"
+            "table": "client_abort",
+            "name": "client_id"
           }
         }
       },
@@ -31,7 +31,7 @@
         "type_info": "Timestamptz",
         "origin": {
           "Table": {
-            "table": "client_abort_subscription",
+            "table": "client_abort",
             "name": "abort_at"
           }
         }
@@ -42,7 +42,7 @@
         "type_info": "Timestamptz",
         "origin": {
           "Table": {
-            "table": "client_abort_subscription",
+            "table": "client_abort",
             "name": "closed_at"
           }
         }
@@ -53,7 +53,7 @@
         "type_info": "Timestamptz",
         "origin": {
           "Table": {
-            "table": "client_abort_subscription",
+            "table": "client_abort",
             "name": "created_at"
           }
         }
@@ -72,5 +72,5 @@
       false
     ]
   },
-  "hash": "4784eff27d4fcd72dbb8de04933bdc52c2251d7025725699212809216d3ee8ca"
+  "hash": "72e93ba71ece9fe4048c85ea1ef219a9299c66c78cc57c72dffc666a77d48f7d"
 }

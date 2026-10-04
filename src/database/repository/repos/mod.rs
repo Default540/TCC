@@ -1,3 +1,3 @@
-pub mod client_postgres_repository;
-pub mod client_redis_repository;
+pub mod redis;
+pub mod postgres;
 pub mod error;

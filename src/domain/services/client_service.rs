@@ -7,7 +7,7 @@ use crate::{
     domain::{
         models::{
             client_model::{Client as ClientModel, ClientStatus},
-            client_subscription_abort_model::Abort,
+            client_abort_model::Abort,
             client_subscription_model::Subscription as SubscriptionModel,
         },
         payloads::dtos::{
@@ -147,12 +147,8 @@ pub async fn login(
             client_repository::close_last_abort(state.cache.clone(), &state.connection, &client.id)
                 .await?;
 
-            client_repository::update_subscription_expires_at(
-                &state.connection,
-                &client.id,
-                Utc::now(),
-            )
-            .await?;
+            subscription_repository::update_expires_at_by_client_id(&state.connection, &client.id, Utc::now())
+                .await?;
         }
     }
 
@@ -275,64 +271,6 @@ pub async fn active(
     Ok("Cliente ativado com sucesso.".to_string())
 }
 
-pub async fn register_subscription(
-    client_id: String,
-    payload: req::SubscriptionRegisterRequest,
-    state: AppState,
-) -> Result<String, ServiceError> {
-    validation_error(&payload)?;
-
-    client_repository::find(state.cache.clone(), &state.connection, &client_id)
-        .await?
-        .ok_or(ServiceError::invalid_credentials())?;
-
-    let subscription = SubscriptionModel {
-        client_id,
-        starts_at: payload.starts_at,
-        expires_at: payload.expires_at,
-    };
-
-    client_repository::save_subscription(state.cache, &state.connection, subscription).await?;
-
-    Ok("Assinatura criada com sucesso!".to_string())
-}
-
-pub async fn extend_subscription(
-    client_id: String,
-    payload: req::ExtendSubscriptionRequest,
-    state: AppState,
-) -> Result<String, ServiceError> {
-    validation_error(&payload)?;
-
-    client_repository::find(state.cache.clone(), &state.connection, &client_id)
-        .await?
-        .ok_or(ServiceError::invalid_credentials())?;
-
-    let mut subscription: SubscriptionModel =
-        client_repository::find_subscription(&state.connection, &client_id)
-            .await?
-            .ok_or(ServiceError::InvalidCredentials(
-                "Inscrição não encontrada".to_string(),
-            ))?
-            .into();
-
-    if subscription.expires_at >= payload.expires_at {
-        return Err(ServiceError::InvalidCredentials(
-            "Data invalida".to_string(),
-        ));
-    }
-
-    subscription.expires_at = payload.expires_at;
-
-    client_repository::update_subscription_expires_at(
-        &state.connection,
-        &subscription.client_id,
-        subscription.expires_at,
-    )
-    .await?;
-
-    Ok("Assinatura extendida".to_string())
-}
 
 pub async fn update(
     client_id: String,
@@ -405,7 +343,7 @@ async fn generate_client_session(
         .await
         .map_err(|e| ServiceError::Internal(e.to_string()))?;
 
-    let subscription = client_repository::find_active_subscription(&state.connection, &client.id)
+    let subscription = subscription_repository::find_only_active_by_client_id(&state.connection, &client.id)
         .await?
         .map(|entity| {
             let sig: SubscriptionModel = entity.into();

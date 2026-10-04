@@ -1,15 +1,12 @@
 use crate::{
     database::repository::{
-        entities::client_entity::Client as ClientEntity, repos::error::RepoError,
-    },
-    domain::models::client_model::Client as ClientModel,
-    utils::jwt,
+        entities::client_entity::Client as ClientEntity, repos::{error::RepoError, redis::shared::{SEVEN_DAYS_AT_SECONDS, refresh_cache_ttl}},
+    }, domain::models::client_model::Client as ClientModel, utils::jwt,
 };
-use chrono::{DateTime, Utc};
+use chrono::Utc;
 use redis::{AsyncCommands, aio::MultiplexedConnection};
 
-const REFRESH_TOKEN_EXPIRE_TIME: u64 = 60 * 60 * 2; //2h
-const SEVEN_DAYS_AT_SECONDS: u64 = 7 * 24 * 60 * 60;
+pub const REFRESH_TOKEN_EXPIRE_TIME: u64 = 60 * 60 * 2; //2h
 
 pub async fn find(
     mut connection: MultiplexedConnection,
@@ -96,30 +93,6 @@ pub async fn find_id_by_email(
     };
 
     Ok(Some(uuid))
-}
-
-pub async fn find_subscription_datetime(
-    mut connection: MultiplexedConnection,
-    client_id: &str,
-) -> Result<Option<DateTime<Utc>>, RepoError> {
-    let final_time_path = format!("client:subscription-final-datetime:{}", client_id);
-
-    let result: Option<i64> = redis::cmd("GET")
-        .arg(&final_time_path)
-        .query_async(&mut connection)
-        .await?;
-
-    match result {
-        Some(timestamp) => {
-            let datetime = DateTime::from_timestamp(timestamp, 0)
-                .ok_or(RepoError::Other(format!("Timestamp inválido")))?
-                .with_timezone(&Utc);
-
-            refresh_cache_ttl(connection, SEVEN_DAYS_AT_SECONDS, &final_time_path).await?;
-            Ok(Some(datetime))
-        }
-        None => Ok(None),
-    }
 }
 
 pub async fn find_activation_token_by_id(
@@ -306,24 +279,6 @@ pub async fn save_refresh_token(
     Ok(())
 }
 
-pub async fn save_subscription_datetime(
-    mut connection: MultiplexedConnection,
-    client_id: &str,
-    datetime: DateTime<Utc>,
-) -> Result<(), RepoError> {
-    let subscription_final_time_path = format!("client:subscription-final-datetime:{}", client_id);
-
-    let _: () = connection
-        .set_ex(
-            subscription_final_time_path,
-            datetime.timestamp(),
-            SEVEN_DAYS_AT_SECONDS,
-        )
-        .await?;
-
-    Ok(())
-}
-
 pub async fn save_id_by_active_token(
     mut connection: MultiplexedConnection,
     token: &str,
@@ -439,19 +394,7 @@ pub async fn remove(connection: MultiplexedConnection, client_id: &str) -> Resul
     Ok(())
 }
 
-pub async fn remove_subscription_datetime(
-    mut connection: MultiplexedConnection,
-    client_id: &str,
-) -> Result<(), RepoError> {
-    let subscription_final_time_path = format!("client:subscription-final-datetime:{}", client_id);
 
-    let _: () = redis::cmd("DEL")
-        .arg(&subscription_final_time_path)
-        .query_async(&mut connection)
-        .await?;
-
-    Ok(())
-}
 pub async fn remove_sessions(
     mut cache: MultiplexedConnection,
     client_id: &str,
@@ -499,20 +442,3 @@ pub async fn update(
     Ok(())
 }
 
-async fn refresh_cache_ttl(
-    mut connection: MultiplexedConnection,
-    ttl: u64,
-    key: &str,
-) -> Result<(), RepoError> {
-    if key.is_empty() {
-        return Ok(());
-    }
-
-    let mut pipe = redis::pipe();
-
-    pipe.cmd("EXPIRE").arg(key).arg(ttl);
-
-    let _: () = pipe.query_async(&mut connection).await?;
-
-    Ok(())
-}

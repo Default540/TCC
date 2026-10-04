@@ -1,10 +1,15 @@
 use rand::RngExt;
-use std::net::SocketAddr;
+use std::{
+    net::SocketAddr,
+    sync::Once
+};
 use tcc::{
     AppState,
     database::repository::client_repository,
     utils::{cripto, jwt, mail},
 };
+
+static INIT: Once = Once::new();
 
 #[allow(dead_code)]
 pub async fn spawn_app_init() -> (String, AppState) {
@@ -23,9 +28,11 @@ pub async fn spawn_app_init() -> (String, AppState) {
     let state = AppState { cache, connection };
     let app = tcc::routes::routespaths::create(state.clone()).with_state(state.clone());
 
-    jwt::init_mldsa_keys().expect("Falha ao carregar chaves JWT PQ");
-    cripto::init_mlkem_keys().expect("Falha ao carregar chaves MLKEM PQ");
-    mail::init_mail_config().expect("Falha ao carregar serviço de email");
+    INIT.call_once(|| {
+        jwt::init_mldsa_keys().expect("Falha ao carregar chaves JWT PQ");
+        cripto::init_mlkem_keys().expect("Falha ao carregar chaves MLKEM PQ");
+        mail::init_mail_config().expect("Falha ao carregar serviço de email");
+    });
 
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();

@@ -154,7 +154,6 @@ pub fn quantum_encrypt_fn(
     result.extend_from_slice(&nonce_bytes);
     result.extend_from_slice(&aes_ciphertext);
 
-    //precisa retornar tanto a cheve em bytes quanto a senha em bytes
     Ok(result)
 }
 

@@ -1,6 +1,6 @@
 use crate::{
     AppState,
-    controller::{client_controller, crypto_controller},
+    controller::{client_controller, crypto_controller, subscription_controller},
     routes::middlewares::{jwt_auth, rate_limit},
 };
 
@@ -36,16 +36,12 @@ pub fn create(state: AppState) -> Router<AppState> {
 
     let limited_authenticated_and_actived_routes = Router::new()
         .route(
-            "/clients/me/subscription/abort",
-            post(client_controller::abort),
-        )
-        .route(
             "/clients/me/subscription",
-            post(client_controller::register_subscription),
+            post(subscription_controller::register),
         )
         .route(
             "/clients/me/subscription/extend",
-            post(client_controller::extend_subscription),
+            post(subscription_controller::extend),
         )
         .route_layer(middleware::from_fn_with_state(
             state.clone(),
@@ -61,6 +57,10 @@ pub fn create(state: AppState) -> Router<AppState> {
         ));
 
     let limited_authenticated_routes = Router::new()
+        .route(
+            "/clients/me/subscription/abort",
+            post(client_controller::abort),
+        )
         .route(
             "/clients/me",
             patch(client_controller::update).delete(client_controller::delete),

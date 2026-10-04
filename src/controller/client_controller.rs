@@ -84,34 +84,6 @@ pub async fn active(
     }
 }
 
-pub async fn register_subscription(
-    Extension(user_id): Extension<String>,
-    State(state): State<AppState>,
-    Json(payload): Json<req::SubscriptionRegisterRequest>,
-) -> impl IntoResponse {
-    match client_service::register_subscription(user_id, payload, state).await {
-        Ok(message) => ApiResponse::Success {
-            status: StatusCode::OK,
-            message,
-        },
-        Err(error) => error.into(),
-    }
-}
-
-pub async fn extend_subscription(
-    Extension(user_id): Extension<String>,
-    State(state): State<AppState>,
-    Json(payload): Json<req::ExtendSubscriptionRequest>,
-) -> impl IntoResponse {
-    match client_service::extend_subscription(user_id, payload, state).await {
-        Ok(message) => ApiResponse::Success {
-            status: StatusCode::OK,
-            message,
-        },
-        Err(error) => error.into(),
-    }
-}
-
 pub async fn update(
     Extension(user_id): Extension<String>,
     State(state): State<AppState>,
