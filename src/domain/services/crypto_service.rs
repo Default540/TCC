@@ -1,11 +1,15 @@
 use oqs::kem::{PublicKey, SecretKey};
 
 use crate::{
-    AppState, database::repository::{client_repository, subscription_repository}, domain::{
+    AppState,
+    database::repository::{client_repository, subscription_repository},
+    domain::{
         models::{client_model::Client, client_subscription_model::Subscription},
         payloads::req,
         services::{error::ServiceError, shared::validation_error},
-    }, encrypt_quantum_password, is_password_match, quantum_decrypt, utils::cripto::{hash_password, kem_ctx},
+    },
+    encrypt_quantum_password, is_password_match, quantum_decrypt,
+    utils::cripto::{hash_password, kem_ctx},
 };
 
 const MAX_FREE_REQUESTS: u8 = 10;
@@ -24,7 +28,9 @@ pub async fn generate_quantum_password_crypto(
             .into();
 
     let subscription: Option<Subscription> =
-        match subscription_repository::find_only_active_by_client_id(&state.connection, &user_id).await? {
+        match subscription_repository::find_only_active_by_client_id(&state.connection, &user_id)
+            .await?
+        {
             Some(sub) => Some(sub.into()),
             None => None,
         };
@@ -68,7 +74,9 @@ pub async fn match_password_crypto(
             .into();
 
     let subscription: Option<Subscription> =
-        match subscription_repository::find_only_active_by_client_id(&state.connection, &user_id).await? {
+        match subscription_repository::find_only_active_by_client_id(&state.connection, &user_id)
+            .await?
+        {
             Some(sub) => Some(sub.into()),
             None => None,
         };

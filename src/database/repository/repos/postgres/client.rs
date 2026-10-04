@@ -1,14 +1,13 @@
 use crate::{
     database::repository::{
         entities::{
-            client_entity::Client as ClientEntity,
-            client_abort_entity::Abort as AbortEntity,
+            client_abort_entity::Abort as AbortEntity, client_entity::Client as ClientEntity,
         },
         repos::error::RepoError,
     },
     domain::models::{
-        client_model::{Client as ClientModel, ClientStatus},
         client_abort_model::Abort as AbortModel,
+        client_model::{Client as ClientModel, ClientStatus},
     },
 };
 
@@ -151,8 +150,6 @@ pub async fn save(db: &PgPool, client: ClientModel) -> Result<(), RepoError> {
 
     Ok(())
 }
-
-
 
 pub async fn save_abort(db: &PgPool, abort: AbortModel) -> Result<(), RepoError> {
     sqlx::query!(

@@ -1,18 +1,15 @@
 use crate::{
     database::repository::{
         entities::{
-            client_entity::Client as ClientEntity,
-            client_abort_entity::Abort as AbortEntity,
+            client_abort_entity::Abort as AbortEntity, client_entity::Client as ClientEntity,
         },
         repos::{
-            postgres::client as client_postgres, 
-            redis::client as client_redis,
-            redis::client_subscription as client_subscription_redis, 
-            error::RepoError
+            error::RepoError, postgres::client as client_postgres, redis::client as client_redis,
+            redis::client_subscription as client_subscription_redis,
         },
     },
     domain::models::{
-        client_model::Client as ClientModel, client_abort_model::Abort as AbortModel,
+        client_abort_model::Abort as AbortModel, client_model::Client as ClientModel,
     },
 };
 use chrono::Utc;
@@ -88,7 +85,6 @@ pub async fn find_id_by_cnpj(
     client_postgres::find_id_by_cnpj(db, cnpj).await
 }
 
-
 pub async fn find_id_and_consume_active_token(
     cache: MultiplexedConnection,
     token: &str,
@@ -103,13 +99,7 @@ pub async fn find_activation_token_by_id(
     client_redis::find_activation_token_by_id(cache, client_id).await
 }
 
-
-
-
-pub async fn find_last_abort(
-    db: &PgPool,
-    uuid: &str,
-) -> Result<Option<AbortEntity>, RepoError> {
+pub async fn find_last_abort(db: &PgPool, uuid: &str) -> Result<Option<AbortEntity>, RepoError> {
     client_postgres::find_latest_abort(db, uuid).await
 }
 
@@ -118,8 +108,7 @@ pub async fn find_id_and_consume_refresh_token(
     uuid: &str,
     refresh_token: &str,
 ) -> Result<Option<String>, RepoError> {
-    client_redis::find_id_and_consume_refresh_token(cache.clone(), uuid, refresh_token)
-        .await
+    client_redis::find_id_and_consume_refresh_token(cache.clone(), uuid, refresh_token).await
 }
 
 pub async fn find_blocked_time(
@@ -156,8 +145,6 @@ pub async fn save_refresh_token(
     Ok(())
 }
 
-
-
 pub async fn save_active_token(
     cache: MultiplexedConnection,
     token: &str,
@@ -186,8 +173,6 @@ pub async fn update(
     client_redis::update(cache, client).await?;
     Ok(())
 }
-
-
 
 pub async fn close_last_abort(
     cache: MultiplexedConnection,

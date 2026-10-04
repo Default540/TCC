@@ -1,7 +1,13 @@
 use crate::{
     database::repository::{
-        entities::client_entity::Client as ClientEntity, repos::{error::RepoError, redis::shared::{SEVEN_DAYS_AT_SECONDS, refresh_cache_ttl}},
-    }, domain::models::client_model::Client as ClientModel, utils::jwt,
+        entities::client_entity::Client as ClientEntity,
+        repos::{
+            error::RepoError,
+            redis::shared::{SEVEN_DAYS_AT_SECONDS, refresh_cache_ttl},
+        },
+    },
+    domain::models::client_model::Client as ClientModel,
+    utils::jwt,
 };
 use chrono::Utc;
 use redis::{AsyncCommands, aio::MultiplexedConnection};
@@ -394,7 +400,6 @@ pub async fn remove(connection: MultiplexedConnection, client_id: &str) -> Resul
     Ok(())
 }
 
-
 pub async fn remove_sessions(
     mut cache: MultiplexedConnection,
     client_id: &str,
@@ -441,4 +446,3 @@ pub async fn update(
 
     Ok(())
 }
-

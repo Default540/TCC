@@ -1,17 +1,12 @@
 use crate::{
-    AppState, domain::{
-        payloads::{req, res::ApiResponse}, 
-        services::subscription_service
+    AppState,
+    domain::{
+        payloads::{req, res::ApiResponse},
+        services::subscription_service,
     },
 };
 
-use axum::{
-    Extension, Json,
-    extract::State,
-    http::StatusCode,
-    response::IntoResponse,
-};
-
+use axum::{Extension, Json, extract::State, http::StatusCode, response::IntoResponse};
 
 pub async fn register(
     Extension(user_id): Extension<String>,

@@ -16,11 +16,7 @@ impl Abort {
         }
     }
 
-    pub fn closed(
-        client_id: String,
-        abort_at: DateTime<Utc>,
-        closed_at: DateTime<Utc>,
-    ) -> Self {
+    pub fn closed(client_id: String, abort_at: DateTime<Utc>, closed_at: DateTime<Utc>) -> Self {
         Self {
             client_id,
             abort_at,

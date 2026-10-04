@@ -2,19 +2,15 @@ use chrono::{DateTime, Utc};
 use redis::aio::MultiplexedConnection;
 use sqlx::PgPool;
 
-
 use crate::{
     database::repository::{
         entities::client_subscription_entity::Subscription as SubscriptionEntity,
-
         repos::{
-            postgres::client_subscription as client_subscription_postgres,
-            redis::client_subscription as client_subscription_redis, 
-            error::RepoError
+            error::RepoError, postgres::client_subscription as client_subscription_postgres,
+            redis::client_subscription as client_subscription_redis,
         },
     },
     domain::models::client_subscription_model::Subscription as SubscriptionModel,
-
 };
 
 pub async fn find_by_client_id(
@@ -42,7 +38,8 @@ pub async fn find_datetime_by_client_id(
         return Ok(Some(datetime));
     }
 
-    let Some(datetime) = client_subscription_postgres::find_datetime_by_client_id(db, client_id).await?
+    let Some(datetime) =
+        client_subscription_postgres::find_datetime_by_client_id(db, client_id).await?
     else {
         return Ok(None);
     };
@@ -72,8 +69,7 @@ pub async fn update_expires_at_by_client_id(
     client_id: &str,
     expires_at: DateTime<Utc>,
 ) -> Result<(), RepoError> {
-    client_subscription_postgres::update_expires_at_by_client_id(db, client_id, expires_at)
-        .await?;
+    client_subscription_postgres::update_expires_at_by_client_id(db, client_id, expires_at).await?;
 
     Ok(())
 }

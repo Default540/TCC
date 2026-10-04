@@ -6,8 +6,8 @@ use crate::{
     database::repository::*,
     domain::{
         models::{
-            client_model::{Client as ClientModel, ClientStatus},
             client_abort_model::Abort,
+            client_model::{Client as ClientModel, ClientStatus},
             client_subscription_model::Subscription as SubscriptionModel,
         },
         payloads::dtos::{
@@ -147,8 +147,12 @@ pub async fn login(
             client_repository::close_last_abort(state.cache.clone(), &state.connection, &client.id)
                 .await?;
 
-            subscription_repository::update_expires_at_by_client_id(&state.connection, &client.id, Utc::now())
-                .await?;
+            subscription_repository::update_expires_at_by_client_id(
+                &state.connection,
+                &client.id,
+                Utc::now(),
+            )
+            .await?;
         }
     }
 
@@ -271,7 +275,6 @@ pub async fn active(
     Ok("Cliente ativado com sucesso.".to_string())
 }
 
-
 pub async fn update(
     client_id: String,
     payload: req::UpdateRequest,
@@ -343,12 +346,13 @@ async fn generate_client_session(
         .await
         .map_err(|e| ServiceError::Internal(e.to_string()))?;
 
-    let subscription = subscription_repository::find_only_active_by_client_id(&state.connection, &client.id)
-        .await?
-        .map(|entity| {
-            let sig: SubscriptionModel = entity.into();
-            sig
-        });
+    let subscription =
+        subscription_repository::find_only_active_by_client_id(&state.connection, &client.id)
+            .await?
+            .map(|entity| {
+                let sig: SubscriptionModel = entity.into();
+                sig
+            });
 
     if client.status == ClientStatus::DISABLED || subscription.is_none() {
         return Ok((client_dto, jwt_token, None, None));

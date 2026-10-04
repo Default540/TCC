@@ -1,8 +1,5 @@
 use rand::RngExt;
-use std::{
-    net::SocketAddr,
-    sync::Once
-};
+use std::{net::SocketAddr, sync::Once};
 use tcc::{
     AppState,
     database::repository::client_repository,

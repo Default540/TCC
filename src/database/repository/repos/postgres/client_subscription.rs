@@ -8,7 +8,6 @@ use crate::{
 use chrono::{DateTime, Utc};
 use sqlx::postgres::PgPool;
 
-
 pub async fn find_by_client_id(
     db: &PgPool,
     client_id: &str,
@@ -74,10 +73,7 @@ pub async fn find_datetime_by_client_id(
     Ok(result)
 }
 
-pub async fn save(
-    db: &PgPool,
-    subscription: SubscriptionModel,
-) -> Result<(), RepoError> {
+pub async fn save(db: &PgPool, subscription: SubscriptionModel) -> Result<(), RepoError> {
     sqlx::query!(
         r#"
         INSERT INTO client_subscription (client_id, starts_at, expires_at)
@@ -92,7 +88,6 @@ pub async fn save(
 
     Ok(())
 }
-
 
 pub async fn update_expires_at_by_client_id(
     db: &PgPool,

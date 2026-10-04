@@ -1,7 +1,10 @@
 use chrono::{DateTime, Utc};
 use redis::{AsyncCommands, aio::MultiplexedConnection};
 
-use crate::database::repository::repos::{error::RepoError, redis::shared::{SEVEN_DAYS_AT_SECONDS, refresh_cache_ttl}};
+use crate::database::repository::repos::{
+    error::RepoError,
+    redis::shared::{SEVEN_DAYS_AT_SECONDS, refresh_cache_ttl},
+};
 
 pub async fn find_datetime_by_client_id(
     mut connection: MultiplexedConnection,
