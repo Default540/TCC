@@ -1,7 +1,4 @@
-#[path = "../../common/mod.rs"]
-mod common;
-
-use common::{create_unactived_account, spawn_app};
+use crate::common::{create_unactived_account, spawn_app};
 use reqwest::{Client, StatusCode};
 
 #[tokio::test]

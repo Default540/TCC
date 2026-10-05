@@ -1,9 +1,7 @@
-#[path = "../../common/mod.rs"]
-mod common;
-use common::{create_actived_and_subscripted_account, spawn_app, spawn_app_with_state};
+use crate::common::{
+    create_actived_and_subscripted_account, generate_valid_cnpj, spawn_app, spawn_app_with_state,
+};
 use reqwest::{Client, StatusCode};
-
-use crate::service::client::abort::common::generate_valid_cnpj;
 
 #[tokio::test]
 pub async fn test_abort_invalid_token_fail() {

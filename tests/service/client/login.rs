@@ -1,10 +1,7 @@
-#[path = "../../common/mod.rs"]
-mod common;
-
-use common::{create_unactived_account, generate_valid_cnpj, spawn_app};
+use crate::common::{
+    create_unactived_account, generate_valid_cnpj, generate_valid_email, spawn_app,
+};
 use reqwest::{Client, StatusCode};
-
-use crate::service::client::login::common::generate_valid_email;
 
 #[tokio::test]
 async fn test_login_success() {

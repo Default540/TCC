@@ -1,10 +1,5 @@
-#[path = "../../common/mod.rs"]
-mod common;
-
-use common::{create_unactived_account, spawn_app};
+use crate::common::{create_unactived_account, generate_valid_cnpj, spawn_app};
 use reqwest::{Client, StatusCode};
-
-use crate::service::client::delete::common::generate_valid_cnpj;
 
 #[tokio::test]
 async fn test_delete_invalid_token_fail() {

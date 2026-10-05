@@ -1,59 +1,66 @@
 use rand::RngExt;
-use std::{net::SocketAddr, sync::Once};
+use std::{net::SocketAddr, sync::OnceLock};
 use tcc::{
     AppState,
     database::repository::client_repository,
     utils::{cripto, jwt, mail},
 };
 
-static INIT: Once = Once::new();
+static APP: OnceLock<(String, AppState)> = OnceLock::new();
 
-#[allow(dead_code)]
-pub async fn spawn_app_init() -> (String, AppState) {
-    dotenvy::from_filename(".env.dev").ok();
+fn start_server() -> (String, AppState) {
+    let (tx, rx) = std::sync::mpsc::channel();
 
-    let cache_url = std::env::var("REDIS_URL").unwrap();
-    let database_url = std::env::var("DATABASE_URL").unwrap();
+    // Thread própria com runtime próprio: o servidor vive até o fim do processo,
+    // independente do runtime de cada #[tokio::test].
+    std::thread::spawn(move || {
+        let rt = tokio::runtime::Runtime::new().expect("Falha ao criar runtime do app de teste");
 
-    let cache = tcc::database::connection::cache_connection(&cache_url)
-        .await
-        .expect("Não foi possível conectar ao Redis");
-    let connection = tcc::database::connection::connection(&database_url)
-        .await
-        .expect("Não foi possível conectar ao Banco");
+        rt.block_on(async {
+            dotenvy::from_filename(".env.dev").ok();
 
-    let state = AppState { cache, connection };
-    let app = tcc::routes::routespaths::create(state.clone()).with_state(state.clone());
+            jwt::init_mldsa_keys().expect("init jwt");
+            cripto::init_mlkem_keys().expect("init mlkem");
+            mail::init_mail_config().expect("init mail");
 
-    INIT.call_once(|| {
-        jwt::init_mldsa_keys().expect("Falha ao carregar chaves JWT PQ");
-        cripto::init_mlkem_keys().expect("Falha ao carregar chaves MLKEM PQ");
-        mail::init_mail_config().expect("Falha ao carregar serviço de email");
+            let cache_url = std::env::var("REDIS_URL").expect("REDIS_URL");
+            let database_url = std::env::var("DATABASE_URL").expect("DATABASE_URL");
+
+            let cache = tcc::database::connection::cache_connection(&cache_url)
+                .await
+                .expect("Redis");
+            let connection = tcc::database::connection::connection(&database_url)
+                .await
+                .expect("Postgres");
+
+            let state = AppState { cache, connection };
+            let app = tcc::routes::routespaths::create(state.clone()).with_state(state.clone());
+
+            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let url = format!("http://{}", listener.local_addr().unwrap());
+            tx.send((url, state)).expect("canal fechado");
+
+            axum::serve(
+                listener,
+                app.into_make_service_with_connect_info::<SocketAddr>(),
+            )
+            .await
+            .unwrap();
+        });
     });
 
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let addr = listener.local_addr().unwrap();
-
-    tokio::spawn(async move {
-        axum::serve(
-            listener,
-            app.into_make_service_with_connect_info::<SocketAddr>(),
-        )
-        .await
-        .unwrap();
-    });
-
-    (format!("http://{}", addr), state)
-}
-
-#[allow(dead_code)]
-pub async fn spawn_app() -> String {
-    spawn_app_init().await.0
+    rx.recv().expect("Servidor de teste não iniciou")
 }
 
 #[allow(dead_code)]
 pub async fn spawn_app_with_state() -> (String, AppState) {
-    spawn_app_init().await
+    // get_or_init é síncrono e bloqueia as demais threads enquanto uma inicializa
+    APP.get_or_init(start_server).clone()
+}
+
+#[allow(dead_code)]
+pub async fn spawn_app() -> String {
+    spawn_app_with_state().await.0
 }
 
 pub fn generate_valid_cnpj() -> String {
@@ -159,7 +166,7 @@ pub async fn create_unactived_account(
         .expect("Falha ao registrar empresa");
 
     let login_payload = serde_json::json!({
-        "cnpj": final_cnpj,
+        "cnpj": &final_cnpj,
         "password": password
     });
 
@@ -232,7 +239,19 @@ pub async fn create_actived_and_subscripted_account(
 ) -> serde_json::Value {
     let client = reqwest::Client::new();
 
-    let jwt = create_actived_account(cnpj, email, password, base_url.clone(), state).await;
+    let cnpj_val = match cnpj {
+        Some(val) if !val.is_empty() => val,
+        _ => generate_valid_cnpj(),
+    };
+
+    let jwt = create_actived_account(
+        Some(cnpj_val.clone()),
+        email,
+        password,
+        base_url.clone(),
+        state,
+    )
+    .await;
     let token = jwt["token"]
         .as_str()
         .expect("Token não encontrado na resposta");
@@ -250,11 +269,6 @@ pub async fn create_actived_and_subscripted_account(
         .await
         .expect("Falha ao registrar assinatura");
 
-    // Extrai o CNPJ da resposta anterior para fazer o login atualizado
-    let cnpj_val = jwt["client"]["cnpj"]
-        .as_str()
-        .expect("CNPJ não encontrado na resposta");
-
     let login_payload = serde_json::json!({
         "cnpj": cnpj_val,
         "password": password
@@ -267,7 +281,6 @@ pub async fn create_actived_and_subscripted_account(
         .await
         .expect("Falha ao enviar requisição de login pós-assinatura");
 
-    // Retorna o JSON atualizado com o novo token/refresh_token
     login_response.json().await.unwrap()
 }
 

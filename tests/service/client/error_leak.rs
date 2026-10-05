@@ -1,5 +1,4 @@
-#[path = "../../common/mod.rs"]
-mod common;
+use crate::common::{generate_valid_cnpj, generate_valid_email};
 
 use tcc::{
     AppState,
@@ -30,8 +29,8 @@ async fn test_register_leaks_internal_db_error_today() {
 
     let payload = req::ClientRegisterRequest {
         name: "Empresa Teste".to_string(),
-        cnpj: common::generate_valid_cnpj(),
-        email: common::generate_valid_email(),
+        cnpj: generate_valid_cnpj(),
+        email: generate_valid_email(),
         password: "SenhaForte123!".to_string(),
     };
 

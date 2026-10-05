@@ -1,3 +1,4 @@
+mod common;
 mod service {
     pub mod client {
         pub mod abort;

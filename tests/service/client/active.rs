@@ -1,7 +1,6 @@
-#[path = "../../common/mod.rs"]
-mod common;
-
-use common::{create_unactived_account, generate_valid_cnpj, spawn_app, spawn_app_with_state};
+use crate::common::{
+    create_unactived_account, generate_valid_cnpj, spawn_app, spawn_app_with_state,
+};
 use reqwest::{Client, StatusCode};
 use tcc::database::repository::client_repository;
 

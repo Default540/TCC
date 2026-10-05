@@ -1,7 +1,4 @@
-#[path = "../../common/mod.rs"]
-mod common;
-
-use common::{generate_valid_cnpj, generate_valid_email, spawn_app};
+use crate::common::{generate_valid_cnpj, generate_valid_email, spawn_app};
 use reqwest::{Client, StatusCode};
 
 #[tokio::test]
