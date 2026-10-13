@@ -119,7 +119,6 @@ macro_rules! quantum_encrypt {
         crate::utils::cripto::quantum_encrypt_fn($bytes, Some($public_key))
     };
 }
-
 pub fn quantum_encrypt_fn(
     bytes: Vec<u8>,
     public_key: Option<&PublicKey>,
@@ -225,16 +224,15 @@ pub fn quantum_decrypt_fn(
 }
 
 #[macro_export]
-macro_rules! encrypt_quantum_password {
+macro_rules! encrypt_quantum_string {
     ($password:expr) => {
-        crate::utils::cripto::encrypt_quantum_password_fn($password, None)
+        crate::utils::cripto::encrypt_quantum_string_fn($password, None)
     };
     ($password:expr, $key:expr) => {
-        crate::utils::cripto::encrypt_quantum_password_fn($password, Some($key))
+        crate::utils::cripto::encrypt_quantum_string_fn($password, Some($key))
     };
 }
-
-pub fn encrypt_quantum_password_fn(
+pub fn encrypt_quantum_string_fn(
     password: &str,
     public_key: Option<&PublicKey>,
 ) -> Result<String, CryptoError> {
@@ -253,16 +251,15 @@ pub fn encrypt_quantum_password_fn(
 }
 
 #[macro_export]
-macro_rules! decrypt_quantum_password {
+macro_rules! decrypt_quantum_string {
     ($password:expr) => {
-        decrypt_quantum_password_fn($password, None)
+        decrypt_quantum_string_fn($password, None)
     };
     ($password:expr, $key:expr) => {
-        decrypt_quantum_password_fn($password, Some($key))
+        decrypt_quantum_string_fn($password, Some($key))
     };
 }
-
-pub fn decrypt_quantum_password_fn(
+pub fn decrypt_quantum_string_fn(
     quantum_encrypted: &str,
     secret_key: Option<&SecretKey>,
 ) -> Result<String, CryptoError> {
@@ -295,7 +292,7 @@ pub fn is_password_match_fn(
     quantum_password: &str,
     secret_key: Option<&SecretKey>,
 ) -> bool {
-    let hashed_password: String = match decrypt_quantum_password_fn(quantum_password, secret_key) {
+    let hashed_password: String = match decrypt_quantum_string_fn(quantum_password, secret_key) {
         Ok(hash) => hash,
         Err(_) => return false,
     };
@@ -310,6 +307,35 @@ pub fn is_password_match_fn(
         .is_ok()
 }
 
+#[macro_export]
+macro_rules! generate_quantum_password {
+    ($password:expr, $public_key:expr) => {
+        crate::utils::cripto::generate_quantum_password_fn($password, Some($public_key))
+    };
+    ($password:expr) => {
+        crate::utils::cripto::generate_quantum_password_fn($password, None)
+    };
+}
+
+pub fn generate_quantum_password_fn(
+    password: String,
+    public_key: Option<PublicKey>,
+) -> Result<String, CryptoError> {
+    let password_hash = hash_password(&password)?;
+
+    let pk = match public_key {
+        Some(pk) => pk,
+        None => API_MLKEM_PUBLIC_KEY
+            .get()
+            .ok_or_else(|| CryptoError::KeyLoad("Chaves MLKEM não inicializadas".into()))?
+            .to_owned(),
+    };
+
+    let encrypted_password = encrypt_quantum_string!(&password_hash, &pk)?;
+
+    Ok(encrypted_password)
+}
+
 pub fn generate_quantum_keys() -> Result<(PublicKey, SecretKey), CryptoError> {
     let kem_alg = kem_ctx()?;
 
@@ -318,6 +344,48 @@ pub fn generate_quantum_keys() -> Result<(PublicKey, SecretKey), CryptoError> {
         .map_err(|e| CryptoError::Kem(e.to_string()))?;
 
     Ok((public_key, secret_key))
+}
+
+pub fn public_key_from_vec(bytes: Vec<u8>) -> Result<PublicKey, CryptoError> {
+    let kem = kem_ctx()?;
+
+    if bytes.len() != kem.length_public_key() {
+        return Err(CryptoError::InvalidFormat(format!(
+            "Tamanho inválido para a chave pública: esperado {}, recebido {}",
+            kem.length_public_key(),
+            bytes.len()
+        )));
+    }
+
+    let public_key: PublicKey = kem
+        .public_key_from_bytes(&bytes)
+        .ok_or(CryptoError::InvalidFormat(
+            "Falha ao criar chave pública a partir dos bytes".into(),
+        ))?
+        .to_owned();
+
+    Ok(public_key)
+}
+
+pub fn secret_key_from_vec(bytes: Vec<u8>) -> Result<SecretKey, CryptoError> {
+    let kem = kem_ctx()?;
+
+    if bytes.len() != kem.length_secret_key() {
+        return Err(CryptoError::InvalidFormat(format!(
+            "Tamanho inválido para a chave privada: esperado {}, recebido {}",
+            kem.length_secret_key(),
+            bytes.len()
+        )));
+    }
+
+    let secret_key: SecretKey = kem
+        .secret_key_from_bytes(&bytes)
+        .ok_or(CryptoError::InvalidFormat(
+            "Falha ao criar chave privada a partir dos bytes".into(),
+        ))?
+        .to_owned();
+
+    Ok(secret_key)
 }
 
 pub fn validate_public_key_bytes(bytes: &[u8]) -> Result<PublicKey, CryptoError> {
@@ -360,11 +428,11 @@ pub fn process_external_keys(
     Ok((public_key, secret_key))
 }
 
-pub fn bytes_to_hex(bytes: &[u8]) -> String {
+fn bytes_to_hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{:02x}", b)).collect()
 }
 
-pub fn hex_to_bytes(hex_str: &str) -> Result<Vec<u8>, CryptoError> {
+fn hex_to_bytes(hex_str: &str) -> Result<Vec<u8>, CryptoError> {
     if hex_str.len() % 2 != 0 {
         return Err(CryptoError::InvalidFormat(
             "Cadeia hexadecimal com tamanho ímpar".to_string(),

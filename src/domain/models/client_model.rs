@@ -2,10 +2,7 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use crate::{
-    database::repository::entities::client_entity::Client as ClientEntity,
-    domain::payloads::validations::client::{validate_cnpj, validate_email},
-};
+use crate::database::repository::entities::client_entity::Client as ClientEntity;
 
 #[derive(sqlx::Type, Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
 #[sqlx(type_name = "text")]
@@ -28,16 +25,21 @@ pub struct Client {
     pub secret_key: Vec<u8>,
     pub created_at: DateTime<Utc>,
 }
-
 impl Client {
-    pub fn validate(&self) -> Result<(), ()> {
+    pub fn normalize(&mut self) -> Result<(), ()> {
         if Uuid::parse_str(&self.id).is_err() {
             return Err(());
         }
 
-        validate_cnpj(&self.cnpj).map_err(|_| ())?;
+        self.cnpj = self
+            .cnpj
+            .chars()
+            .filter(|c| c.is_ascii_alphanumeric())
+            .map(|c| c.to_ascii_uppercase())
+            .collect();
 
-        validate_email(&self.email).map_err(|_| ())?;
+        self.email = self.email.trim().to_lowercase();
+        self.name = self.name.trim().to_string();
 
         if self.name.trim().is_empty() {
             return Err(());

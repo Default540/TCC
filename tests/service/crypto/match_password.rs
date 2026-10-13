@@ -76,7 +76,7 @@ pub async fn test_match_password_success() {
 }
 
 #[tokio::test]
-pub async fn test_encrypt_password_invalid_password_fail() {
+pub async fn test_encrypt_invalid_password_validation_fail() {
     let (base_url, state) = spawn_app_with_state().await;
     let client = Client::new();
 

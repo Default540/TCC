@@ -1,9 +1,15 @@
-use crate::domain::payloads::validations::{
-    client::{validate_cnpj, validate_email, validate_keys, validate_login, validate_password},
-    client_subscription::{
-        client_extend_subscription_datetime_validator, client_subscription_datetime_validator,
+use crate::domain::payloads::{
+    normalizations::{
+        deserialize_normalized_cnpj, deserialize_normalized_email, deserialize_normalized_opt_cnpj,
+        deserialize_normalized_opt_email,
     },
-    crypt::validate_hex,
+    validations::{
+        client::{validate_cnpj, validate_email, validate_keys, validate_login, validate_password},
+        client_subscription::{
+            client_extend_subscription_datetime_validator, client_subscription_datetime_validator,
+        },
+        crypt::validate_hex,
+    },
 };
 use chrono::{DateTime, Utc};
 use serde::Deserialize;
@@ -12,8 +18,10 @@ use validator::Validate;
 #[derive(Deserialize, Validate)]
 #[validate(schema(function = "validate_login"))]
 pub struct LoginRequest {
+    #[serde(default, deserialize_with = "deserialize_normalized_opt_cnpj")]
     #[validate(custom(function = "validate_cnpj"))]
     pub cnpj: Option<String>,
+    #[serde(default, deserialize_with = "deserialize_normalized_opt_email")]
     #[validate(custom(function = "validate_email"))]
     pub email: Option<String>,
     #[validate(custom(function = "validate_password"))]
@@ -42,8 +50,10 @@ pub struct EncryptRequest {
 pub struct ClientRegisterRequest {
     #[validate(length(min = 2, max = 200, message = "Nome inválido"))]
     pub name: String,
+    #[serde(deserialize_with = "deserialize_normalized_cnpj")]
     #[validate(custom(function = "validate_cnpj"))]
     pub cnpj: String,
+    #[serde(deserialize_with = "deserialize_normalized_email")]
     #[validate(custom(function = "validate_email"))]
     pub email: String,
     #[validate(custom(function = "validate_password"))]
@@ -58,6 +68,7 @@ pub struct UpdateRequest {
     pub password: String,
     #[validate(custom(function = "validate_password"))]
     pub new_password: Option<String>,
+    #[serde(default, deserialize_with = "deserialize_normalized_opt_email")]
     #[validate(custom(function = "validate_email"))]
     pub email: Option<String>,
     #[validate(custom(function = "validate_keys"))]
@@ -66,6 +77,7 @@ pub struct UpdateRequest {
 
 #[derive(Deserialize, Validate)]
 pub struct RefreshRequest {
+    #[serde(default, deserialize_with = "deserialize_normalized_cnpj")]
     #[validate(custom(function = "validate_cnpj"))]
     pub cnpj: String,
     pub refresh_token: String,

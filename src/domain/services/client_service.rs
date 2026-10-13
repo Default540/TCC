@@ -10,19 +10,21 @@ use crate::{
             client_model::{Client as ClientModel, ClientStatus},
             client_subscription_model::Subscription as SubscriptionModel,
         },
-        payloads::dtos::{
-            client_dto::Client as ClientDto,
-            client_subscription_dto::Subscription as SubscriptionDto,
+        payloads::{
+            dtos::{
+                client_dto::Client as ClientDto,
+                client_subscription_dto::Subscription as SubscriptionDto,
+            },
+            req,
         },
-        payloads::req,
         services::{
             error::ServiceError,
             shared::{run_blocking, validation_error},
         },
     },
-    encrypt_quantum_password, is_password_match, quantum_encrypt,
+    generate_quantum_password, is_password_match, quantum_encrypt,
     utils::{
-        cripto::{generate_quantum_keys, hash_password, process_external_keys},
+        cripto::{generate_quantum_keys, process_external_keys},
         jwt::generate_jwt_token,
         mail::{activation_body, activation_link, send_mail},
     },
@@ -38,44 +40,42 @@ pub async fn register(
 ) -> Result<String, ServiceError> {
     validation_error(&payload)?;
 
-    let cnpj_clean: String = payload
-        .cnpj
-        .chars()
-        .filter(|c| c.is_ascii_digit())
-        .collect();
+    let existing_cnpj =
+        client_repository::find_by_cnpj(state.cache.clone(), &state.connection, &payload.cnpj)
+            .await?;
+
+    let existing_email =
+        client_repository::find_by_email(state.cache.clone(), &state.connection, &payload.email)
+            .await?;
+
+    if existing_cnpj.is_some() || existing_email.is_some() {
+        return Err(ServiceError::invalid_credentials());
+    }
 
     let (public_key, secret_key) = generate_quantum_keys()?;
 
-    let password_hash = run_blocking({
-        let password = payload.password.clone();
-        move || hash_password(&password)
-    })
-    .await??;
-
-    let password = encrypt_quantum_password!(&password_hash)?;
+    let encrypted_password =
+        run_blocking(move || generate_quantum_password!(payload.password)).await??;
 
     let secret_key_bytes = secret_key.into_vec();
-
     let encrypted_secret_key = quantum_encrypt!(secret_key_bytes)?;
-
-    let public_key = public_key.into_vec();
 
     let client_id = Uuid::new_v4().to_string();
 
-    let client: ClientModel = ClientModel {
+    let mut client: ClientModel = ClientModel {
         id: client_id.clone(),
-        cnpj: cnpj_clean,
+        cnpj: payload.cnpj,
         name: payload.name,
-        password,
-        email: payload.email.to_lowercase(),
-        public_key,
+        password: encrypted_password,
+        email: payload.email,
+        public_key: public_key.into_vec(),
         secret_key: encrypted_secret_key,
         status: ClientStatus::DISABLED,
         created_at: Utc::now(),
     };
 
     client
-        .validate()
+        .normalize()
         .map_err(|_| ServiceError::BusinessRule("Dados inválidos".to_string()))?;
 
     client_repository::save(state.cache.clone(), &state.connection, client.clone()).await?;
@@ -109,14 +109,13 @@ pub async fn login(
 
     let mut client: ClientModel = match (&payload.cnpj, &payload.email) {
         (Some(cnpj), _) => {
-            let cnpj_clean: String = cnpj.chars().filter(|c| c.is_ascii_digit()).collect();
-            client_repository::find_by_cnpj(state.cache.clone(), &state.connection, &cnpj_clean)
+            client_repository::find_by_cnpj(state.cache.clone(), &state.connection, &cnpj)
                 .await?
                 .ok_or(ServiceError::invalid_credentials())?
                 .into()
         }
         (None, Some(email)) => {
-            client_repository::find_by_email(state.cache.clone(), &state.connection, email)
+            client_repository::find_by_email(state.cache.clone(), &state.connection, &email)
                 .await?
                 .ok_or(ServiceError::invalid_credentials())?
                 .into()
@@ -202,14 +201,8 @@ pub async fn refresh(
 ) -> Result<(ClientDto, String, Option<String>, Option<SubscriptionDto>), ServiceError> {
     validation_error(&payload)?;
 
-    let cnpj_clean: String = payload
-        .cnpj
-        .chars()
-        .filter(|c| c.is_ascii_digit())
-        .collect();
-
     let mut client: ClientModel =
-        client_repository::find_by_cnpj(state.cache.clone(), &state.connection, &cnpj_clean)
+        client_repository::find_by_cnpj(state.cache.clone(), &state.connection, &payload.cnpj)
             .await?
             .ok_or_else(|| ServiceError::invalid_credentials())?
             .into();
@@ -288,16 +281,17 @@ pub async fn update(
             .ok_or(ServiceError::invalid_credentials())?
             .into();
 
-    if !is_password_match!(&payload.password, &client.password) {
+    let client_password = client.password.clone();
+
+    if !run_blocking(move || is_password_match!(&payload.password, &client_password)).await? {
         return Err(ServiceError::invalid_credentials());
     }
 
     client.name = payload.name.unwrap_or_else(|| client.name.clone());
 
     if let Some(new_pass) = payload.new_password {
-        let password_hash = run_blocking(move || hash_password(&new_pass)).await??;
-
-        client.password = encrypt_quantum_password!(&password_hash)?;
+        let encrypted = run_blocking(move || generate_quantum_password!(new_pass)).await??;
+        client.password = encrypted;
     }
 
     if let Some((p, s)) = payload.keys {
@@ -307,7 +301,7 @@ pub async fn update(
         client.secret_key = secret_key;
     }
 
-    client.validate().map_err(|_| {
+    client.normalize().map_err(|_| {
         ServiceError::InvalidCredentials("Dados de atualização inválidos".to_string())
     })?;
 

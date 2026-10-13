@@ -1,15 +1,16 @@
-use oqs::kem::{PublicKey, SecretKey};
-
 use crate::{
     AppState,
     database::repository::{client_repository, subscription_repository},
     domain::{
         models::{client_model::Client, client_subscription_model::Subscription},
         payloads::req,
-        services::{error::ServiceError, shared::validation_error},
+        services::{
+            error::ServiceError,
+            shared::{run_blocking, validation_error},
+        },
     },
-    encrypt_quantum_password, is_password_match, quantum_decrypt,
-    utils::cripto::{hash_password, kem_ctx},
+    generate_quantum_password, is_password_match, quantum_decrypt,
+    utils::cripto::{public_key_from_vec, secret_key_from_vec},
 };
 
 const MAX_FREE_REQUESTS: u8 = 10;
@@ -44,20 +45,12 @@ pub async fn generate_quantum_password_crypto(
         }
     }
 
-    let kem = kem_ctx()?;
+    let pk = public_key_from_vec(client.public_key)?;
 
-    let public_key: PublicKey = kem
-        .public_key_from_bytes(&client.public_key)
-        .ok_or(ServiceError::Internal(
-            "Chave pública do cliente inválida ou corrompida".to_string(),
-        ))?
-        .to_owned();
+    let pw = payload.password;
+    let quantum_password = run_blocking(move || generate_quantum_password!(pw, pk)).await??;
 
-    let password_hash = hash_password(&payload.password)?;
-
-    let encrypted_password = encrypt_quantum_password!(&password_hash, &public_key)?;
-
-    Ok(encrypted_password)
+    Ok(quantum_password)
 }
 
 pub async fn match_password_crypto(
@@ -89,22 +82,14 @@ pub async fn match_password_crypto(
             return Err(ServiceError::rate_limit_exceeded());
         }
     }
-    let kem = kem_ctx()?;
 
     let secret_key_bytes = quantum_decrypt!(client.secret_key)?;
+    let secret_key = secret_key_from_vec(secret_key_bytes)?;
 
-    let private_key: SecretKey = kem
-        .secret_key_from_bytes(&secret_key_bytes)
-        .ok_or(ServiceError::Internal(
-            "Chave privada do cliente inválida ou corrompida".to_string(),
-        ))?
-        .to_owned();
+    let (pw, enc) = (payload.password, payload.encrypted_password);
+    let ok = run_blocking(move || is_password_match!(&pw, &enc, &secret_key)).await?;
 
-    Ok(is_password_match!(
-        &payload.password,
-        &payload.encrypted_password,
-        &private_key
-    ))
+    Ok(ok)
 }
 
 pub async fn export_keys_crypto(
@@ -120,7 +105,10 @@ pub async fn export_keys_crypto(
             .ok_or(ServiceError::invalid_credentials())?
             .into();
 
-    if !is_password_match!(&payload.password, &client.password) {
+    let (pw, stored) = (payload.password.clone(), client.password.clone());
+    let ok = run_blocking(move || is_password_match!(&pw, &stored)).await?;
+
+    if !ok {
         return Err(ServiceError::invalid_credentials());
     }
 
@@ -130,7 +118,7 @@ pub async fn export_keys_crypto(
         "Chaves exportadas — evento de segurança"
     );
 
-    let secret_key = quantum_decrypt!(client.secret_key)?;
+    let secret_keys_bytes = quantum_decrypt!(client.secret_key)?;
 
-    Ok((secret_key, client.public_key))
+    Ok((secret_keys_bytes, client.public_key))
 }
