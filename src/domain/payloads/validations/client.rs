@@ -1,6 +1,9 @@
 use validator::ValidationError;
 
-use crate::domain::{payloads::req::LoginRequest, shared::{normalize_cnpj, normalize_email}};
+use crate::domain::{
+    payloads::req::LoginRequest,
+    shared::{normalize_cnpj, normalize_email},
+};
 
 pub fn validate_password(password: &str) -> Result<(), ValidationError> {
     if password.chars().count() < 8 {
