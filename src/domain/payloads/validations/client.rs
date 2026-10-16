@@ -1,6 +1,6 @@
 use validator::ValidationError;
 
-use crate::domain::payloads::req::LoginRequest;
+use crate::domain::{payloads::req::LoginRequest, shared::{normalize_cnpj, normalize_email}};
 
 pub fn validate_password(password: &str) -> Result<(), ValidationError> {
     if password.chars().count() < 8 {
@@ -32,11 +32,7 @@ pub fn validate_cnpj(raw: &str) -> Result<(), ValidationError> {
         return Err(err("O CNPJ contém caracteres inválidos"));
     }
 
-    let cnpj = raw
-        .chars()
-        .filter(|c| c.is_ascii_alphanumeric())
-        .map(|c| c.to_ascii_uppercase())
-        .collect::<String>();
+    let cnpj = normalize_cnpj(raw);
 
     let b = cnpj.as_bytes();
 
@@ -71,7 +67,7 @@ pub fn validate_cnpj(raw: &str) -> Result<(), ValidationError> {
 }
 
 pub fn validate_email(raw: &str) -> Result<(), ValidationError> {
-    let email = raw.trim().to_lowercase();
+    let email = normalize_email(raw);
     if email.is_empty() {
         return Err(
             ValidationError::new("invalid_email").with_message(("O E-mail é inválido").into())

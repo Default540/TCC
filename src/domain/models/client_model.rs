@@ -2,7 +2,10 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use crate::database::repository::entities::client_entity::Client as ClientEntity;
+use crate::{
+    database::repository::entities::client_entity::Client as ClientEntity,
+    domain::shared::{normalize_cnpj, normalize_email},
+};
 
 #[derive(sqlx::Type, Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
 #[sqlx(type_name = "text")]
@@ -31,14 +34,9 @@ impl Client {
             return Err(());
         }
 
-        self.cnpj = self
-            .cnpj
-            .chars()
-            .filter(|c| c.is_ascii_alphanumeric())
-            .map(|c| c.to_ascii_uppercase())
-            .collect();
+        self.cnpj = normalize_cnpj(&self.cnpj);
 
-        self.email = self.email.trim().to_lowercase();
+        self.email = normalize_email(&self.email);
         self.name = self.name.trim().to_string();
 
         if self.name.trim().is_empty() {
