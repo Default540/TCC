@@ -1,0 +1,30 @@
+erDiagram
+    clients ||--o| client_subscription : "possui"
+    clients ||--o{ client_abort : "registra"
+
+    clients {
+        varchar id PK
+        varchar cnpj UK
+        varchar name
+        text password
+        varchar email UK
+        bytea public_key
+        bytea secret_key
+        varchar status "ACTIVE ou DISABLED"
+        timestamptz created_at
+    }
+
+    client_subscription {
+        varchar client_id PK, FK
+        timestamptz starts_at
+        timestamptz expires_at
+        timestamptz created_at
+    }
+
+    client_abort {
+        uuid id PK
+        varchar client_id FK
+        timestamptz abort_at
+        timestamptz closed_at
+        timestamptz created_at
+    }
