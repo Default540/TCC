@@ -25,10 +25,7 @@ impl From<RepoError> for ServiceError {
         match err {
             RepoError::NotFound(msg) => ServiceError::InvalidCredentials(msg),
 
-            RepoError::UniqueViolation(field) => ServiceError::BusinessRule(format!(
-                "O campo '{}' já está cadastrado",
-                field.as_str()
-            )),
+            RepoError::UniqueViolation(_) => ServiceError::duplicate_registration(),
 
             RepoError::Database(msg) | RepoError::Other(msg) => ServiceError::Database(msg),
         }
@@ -62,5 +59,13 @@ impl ServiceError {
 
     pub fn rate_limit_exceeded() -> Self {
         Self::RateLimitExceeded(format!("Limite de requisições atingido"))
+    }
+
+    pub fn business_rule(msg: &str) -> Self {
+        Self::BusinessRule(msg.to_string())
+    }
+
+    pub fn duplicate_registration() -> Self {
+        Self::business_rule("Não foi possível concluir o cadastro")
     }
 }

@@ -44,14 +44,17 @@ pub async fn register(
         client_repository::find_by_cnpj(state.cache.clone(), &state.connection, &payload.cnpj)
             .await?;
 
+    if existing_cnpj.is_some() {
+        return Err(ServiceError::duplicate_registration());
+    }
+
     let existing_email =
         client_repository::find_by_email(state.cache.clone(), &state.connection, &payload.email)
             .await?;
 
-    if existing_cnpj.is_some() || existing_email.is_some() {
-        return Err(ServiceError::invalid_credentials());
+    if existing_email.is_some() {
+        return Err(ServiceError::duplicate_registration());
     }
-
     let (public_key, secret_key) = generate_quantum_keys()?;
 
     let encrypted_password =

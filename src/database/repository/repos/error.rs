@@ -23,17 +23,6 @@ impl UniqueField {
     }
 }
 
-impl RepoError {
-    pub fn message(&self) -> &str {
-        match self {
-            RepoError::UniqueViolation(field) => field.as_str(),
-            RepoError::NotFound(msg) => msg,
-            RepoError::Database(msg) => msg,
-            RepoError::Other(msg) => msg,
-        }
-    }
-}
-
 impl From<redis::RedisError> for RepoError {
     fn from(err: redis::RedisError) -> Self {
         RepoError::Other(format!("Redis error: {}", err))
