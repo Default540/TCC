@@ -32,6 +32,7 @@ pub async fn find(
 
     let mut pipe = redis::pipe();
     pipe.cmd("EXPIRE").arg(&key).arg(SEVEN_DAYS_AT_SECONDS);
+
     pipe.cmd("EXPIRE")
         .arg(format!("client:cnpj:{}", client.cnpj))
         .arg(SEVEN_DAYS_AT_SECONDS);
@@ -118,10 +119,7 @@ pub async fn find_id_and_consume_activation_token(
 ) -> Result<Option<String>, RepoError> {
     let key = format!("client:activation-token:{}", token);
 
-    let client_id: Option<String> = redis::cmd("GETDEL")
-        .arg(&key)
-        .query_async(&mut connection)
-        .await?;
+    let client_id: Option<String> = find_any_and_consume(connection.clone(), &key).await?;
 
     if let Some(ref id) = client_id {
         let by_client_key = format!("client:activation-token-by-client:{}", id);
@@ -139,10 +137,8 @@ pub async fn find_id_and_consume_refresh_token(
     let token_key = format!("client:refresh-token:{}", refresh_token);
     let index_key = format!("client:sessions:{}", client_id);
 
-    let stored_client_id: Option<String> = redis::cmd("GETDEL")
-        .arg(&token_key)
-        .query_async(&mut connection)
-        .await?;
+    let stored_client_id: Option<String> =
+        find_any_and_consume(connection.clone(), &token_key).await?;
 
     if stored_client_id.is_some() {
         let _: () = connection.srem(&index_key, refresh_token).await?;
@@ -157,10 +153,7 @@ pub async fn find_id_and_consume_reset_token(
 ) -> Result<Option<String>, RepoError> {
     let key = format!("client:reset-token:{}", token);
 
-    let client_id: Option<String> = redis::cmd("GETDEL")
-        .arg(&key)
-        .query_async(&mut connection)
-        .await?;
+    let client_id: Option<String> = find_any_and_consume(connection.clone(), &key).await?;
 
     if let Some(ref id) = client_id {
         let by_client_key = format!("client:reset-token-by-client:{}", id);
@@ -170,12 +163,23 @@ pub async fn find_id_and_consume_reset_token(
     Ok(client_id)
 }
 
+pub async fn find_any_and_consume(
+    mut connection: MultiplexedConnection,
+    key: &str,
+) -> Result<Option<String>, RepoError> {
+    let any: Option<String> = redis::cmd("GETDEL")
+        .arg(&key)
+        .query_async(&mut connection)
+        .await?;
+
+    Ok(any)
+}
+
 pub async fn find_blocked_time(
     mut connection: MultiplexedConnection,
     client_id: &str,
 ) -> Result<Option<i64>, RepoError> {
     let key = format!("client:blocklist:{}", client_id);
-
     let value: Option<String> = connection.get(key).await?;
 
     Ok(value.and_then(|v| v.parse::<i64>().ok()))
