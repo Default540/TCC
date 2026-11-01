@@ -1,7 +1,10 @@
 use crate::{
     AppState,
     domain::{
-        payloads::{req, res::ApiResponse},
+        payloads::{
+            req::{self, ResetPasswordQuery},
+            res::ApiResponse,
+        },
         services::client_service,
     },
 };
@@ -58,7 +61,7 @@ pub async fn refresh(
     }
 }
 
-pub async fn resend_mail(
+pub async fn resend_active_mail(
     State(state): State<AppState>,
     Extension(user_id): Extension<String>,
 ) -> impl IntoResponse {
@@ -76,6 +79,33 @@ pub async fn active(
     State(state): State<AppState>,
 ) -> impl IntoResponse {
     match client_service::active(params, state).await {
+        Ok(message) => ApiResponse::Success {
+            status: StatusCode::OK,
+            message,
+        },
+        Err(error) => error.into(),
+    }
+}
+
+pub async fn send_reset_password(
+    State(state): State<AppState>,
+    Json(payload): Json<req::ResetMailPasswordRequest>,
+) -> impl IntoResponse {
+    match client_service::send_reset_password(payload, state).await {
+        Ok(message) => ApiResponse::Success {
+            status: StatusCode::OK,
+            message,
+        },
+        Err(error) => error.into(),
+    }
+}
+
+pub async fn reset_password(
+    State(state): State<AppState>,
+    Query(query): Query<ResetPasswordQuery>,
+    Json(payload): Json<req::ResetPasswordRequest>,
+) -> impl IntoResponse {
+    match client_service::reset_password(payload, query, state).await {
         Ok(message) => ApiResponse::Success {
             status: StatusCode::OK,
             message,

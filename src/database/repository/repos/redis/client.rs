@@ -13,6 +13,7 @@ use chrono::Utc;
 use redis::{AsyncCommands, aio::MultiplexedConnection};
 
 pub const REFRESH_TOKEN_EXPIRE_TIME: u64 = 60 * 60 * 2; //2h
+pub const RESET_TOKEN_EXPIRE_TIME: u64 = 60 * 60; //1h
 
 pub async fn find(
     mut connection: MultiplexedConnection,
@@ -148,6 +149,25 @@ pub async fn find_id_and_consume_refresh_token(
     }
 
     Ok(stored_client_id)
+}
+
+pub async fn find_id_and_consume_reset_token(
+    mut connection: MultiplexedConnection,
+    token: &str,
+) -> Result<Option<String>, RepoError> {
+    let key = format!("client:reset-token:{}", token);
+
+    let client_id: Option<String> = redis::cmd("GETDEL")
+        .arg(&key)
+        .query_async(&mut connection)
+        .await?;
+
+    if let Some(ref id) = client_id {
+        let by_client_key = format!("client:reset-token-by-client:{}", id);
+        let _: () = connection.del(&by_client_key).await?;
+    }
+
+    Ok(client_id)
 }
 
 pub async fn find_blocked_time(
@@ -307,6 +327,34 @@ pub async fn save_active_token_by_id(
     let key = format!("client:activation-token-by-client:{}", client_id);
 
     let _: () = connection.set_ex(key, token, SEVEN_DAYS_AT_SECONDS).await?;
+
+    Ok(())
+}
+
+pub async fn save_id_by_reset_token(
+    mut connection: MultiplexedConnection,
+    token: &str,
+    client_id: &str,
+) -> Result<(), RepoError> {
+    let key = format!("client:reset-token:{}", token);
+
+    let _: () = connection
+        .set_ex(key, client_id, RESET_TOKEN_EXPIRE_TIME)
+        .await?;
+
+    Ok(())
+}
+
+pub async fn save_reset_token_by_id(
+    mut connection: MultiplexedConnection,
+    token: &str,
+    client_id: &str,
+) -> Result<(), RepoError> {
+    let key = format!("client:reset-token-by-client:{}", client_id);
+
+    let _: () = connection
+        .set_ex(key, token, RESET_TOKEN_EXPIRE_TIME)
+        .await?;
 
     Ok(())
 }

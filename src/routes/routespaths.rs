@@ -6,7 +6,7 @@ use crate::{
 
 use axum::{
     Router, middleware,
-    routing::{get, patch, post},
+    routing::{get, patch, post, put},
 };
 
 pub fn create(state: AppState) -> Router<AppState> {
@@ -29,6 +29,14 @@ pub fn create(state: AppState) -> Router<AppState> {
         .route("/login", post(client_controller::login))
         .route("/clients/active", get(client_controller::active))
         .route("/login/refresh", post(client_controller::refresh))
+        .route(
+            "/clients/me/reset-password",
+            post(client_controller::send_reset_password),
+        )
+        .route(
+            "/clients/me/reset-password",
+            put(client_controller::reset_password),
+        )
         .route_layer(middleware::from_fn_with_state(
             state.clone(),
             rate_limit::ip_rate_limit,
@@ -65,7 +73,10 @@ pub fn create(state: AppState) -> Router<AppState> {
             "/clients/me",
             patch(client_controller::update).delete(client_controller::delete),
         )
-        .route("/clients/me/resend", post(client_controller::resend_mail))
+        .route(
+            "/clients/me/resend",
+            post(client_controller::resend_active_mail),
+        )
         .route(
             "/clients/me/keys/export",
             post(crypto_controller::export_keys),

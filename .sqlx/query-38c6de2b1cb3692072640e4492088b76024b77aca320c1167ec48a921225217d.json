@@ -1,0 +1,124 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT \n            id, \n            cnpj, \n            name, \n            password, \n            email,\n            public_key, \n            secret_key, \n            status AS \"status!: ClientStatus\", \n            created_at AS \"created_at!\"\n        FROM clients \n        WHERE cnpj = $1\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "clients",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "cnpj",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "clients",
+            "name": "cnpj"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "name",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "clients",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "password",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "clients",
+            "name": "password"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "email",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "clients",
+            "name": "email"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "public_key",
+        "type_info": "Bytea",
+        "origin": {
+          "Table": {
+            "table": "clients",
+            "name": "public_key"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "secret_key",
+        "type_info": "Bytea",
+        "origin": {
+          "Table": {
+            "table": "clients",
+            "name": "secret_key"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "status!: ClientStatus",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "clients",
+            "name": "status"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "created_at!",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "clients",
+            "name": "created_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "38c6de2b1cb3692072640e4492088b76024b77aca320c1167ec48a921225217d"
+}

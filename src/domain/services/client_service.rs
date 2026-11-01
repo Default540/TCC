@@ -26,7 +26,7 @@ use crate::{
     utils::{
         cripto::{generate_quantum_keys, process_external_keys},
         jwt::generate_jwt_token,
-        mail::{activation_body, activation_link, send_mail},
+        mail,
     },
 };
 
@@ -87,10 +87,10 @@ pub async fn register(
 
     client_repository::save_active_token(state.cache, &active_token, &client_id).await?;
 
-    if let Err(e) = send_mail(
+    if let Err(e) = mail::send_mail(
         client.email.clone(),
         "Ative sua conta".to_string(),
-        activation_body(activation_link(active_token)),
+        mail::activation_body(mail::activation_link(active_token)),
     )
     .await
     {
@@ -188,14 +188,81 @@ pub async fn resend_mail(client_id: String, state: AppState) -> Result<String, S
             }
         };
 
-    send_mail(
+    mail::send_mail(
         client.email,
         "Ative sua conta".to_string(),
-        activation_body(activation_link(active_token)),
+        mail::activation_body(mail::activation_link(active_token)),
     )
     .await?;
 
     Ok("Email reenviado".to_string())
+}
+
+pub async fn send_reset_password(
+    payload: req::ResetMailPasswordRequest,
+    state: AppState,
+) -> Result<String, ServiceError> {
+    validation_error(&payload)?;
+
+    let client: ClientModel =
+        client_repository::find_by_email(state.cache.clone(), &state.connection, &payload.email)
+            .await?
+            .ok_or(ServiceError::invalid_credentials())?
+            .into();
+
+    if client.status == ClientStatus::DISABLED {
+        return Err(ServiceError::unauthorized_access());
+    }
+
+    let reset_token = Uuid::new_v4().to_string();
+
+    client_repository::save_reset_token(state.cache.clone(), &reset_token, &client.id).await?;
+
+    if let Err(e) = mail::send_mail(
+        client.email.clone(),
+        "Redefinição de senha".to_string(),
+        mail::reset_password_body(mail::reset_password_link(reset_token)),
+    )
+    .await
+    {
+        tracing::error!(
+            client_id = %client.id,
+            error = ?e,
+            "Falha ao enviar e-mail de redefinição de senha"
+        );
+    }
+
+    Ok(format!("Token de redefinição de senha enviado."))
+}
+
+pub async fn reset_password(
+    payload: req::ResetPasswordRequest,
+    query: req::ResetPasswordQuery,
+    state: AppState,
+) -> Result<String, ServiceError> {
+    validation_error(&payload)?;
+
+    let client_id =
+        client_repository::find_id_and_consume_reset_token(state.cache.clone(), &query.token)
+            .await?
+            .ok_or(ServiceError::invalid_credentials())?;
+
+    let mut client: ClientModel =
+        client_repository::find(state.cache.clone(), &state.connection, &client_id)
+            .await?
+            .ok_or(ServiceError::BusinessRule(
+                "Cliente não encontrado".to_string(),
+            ))?
+            .into();
+
+    let encrypted =
+        run_blocking(move || generate_quantum_password!(payload.new_password)).await??;
+
+    client.password = encrypted;
+
+    client_repository::update(state.cache, &state.connection, &client).await?;
+
+    Ok(format!("Senha redefinida com sucesso"))
 }
 
 pub async fn refresh(

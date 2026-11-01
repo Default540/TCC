@@ -111,6 +111,13 @@ pub async fn find_id_and_consume_refresh_token(
     client_redis::find_id_and_consume_refresh_token(cache.clone(), uuid, refresh_token).await
 }
 
+pub async fn find_id_and_consume_reset_token(
+    cache: MultiplexedConnection,
+    uuid: &str,
+) -> Result<Option<String>, RepoError> {
+    client_redis::find_id_and_consume_reset_token(cache, uuid).await
+}
+
 pub async fn find_blocked_time(
     cache: MultiplexedConnection,
     uuid: &str,
@@ -152,6 +159,16 @@ pub async fn save_active_token(
 ) -> Result<(), RepoError> {
     client_redis::save_id_by_active_token(cache.clone(), token, client_id).await?;
     client_redis::save_active_token_by_id(cache, token, client_id).await?;
+    Ok(())
+}
+
+pub async fn save_reset_token(
+    cache: MultiplexedConnection,
+    token: &str,
+    client_id: &str,
+) -> Result<(), RepoError> {
+    client_redis::save_id_by_reset_token(cache.clone(), token, client_id).await?;
+    client_redis::save_reset_token_by_id(cache, token, client_id).await?;
     Ok(())
 }
 

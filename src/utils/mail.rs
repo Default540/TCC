@@ -97,6 +97,14 @@ pub fn activation_link(token: String) -> String {
     format!("{}/clients/active?token={}", mail_config().app_url, token)
 }
 
+pub fn reset_password_link(token: String) -> String {
+    format!(
+        "{}/clients/me/reset-password?token={}",
+        mail_config().app_url,
+        token
+    )
+}
+
 pub fn activation_body(link: String) -> String {
     format!(
         r#"
@@ -106,6 +114,26 @@ pub fn activation_body(link: String) -> String {
             <p style="margin: 20px 0;">
                 <a href="{}" style="background-color: #4CAF50; color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px; font-weight: bold;">
                     Ativar Minha Conta
+                </a>
+            </p>
+            <p>Se o botão não funcionar, copie e cole o link abaixo no seu navegador:</p>
+            <p><a href="{}">{}</a></p>
+            <p><small>Se você não solicitou isso, por favor ignore este e-mail.</small></p>
+        </div>
+        "#,
+        link, link, link
+    )
+}
+
+pub fn reset_password_body(link: String) -> String {
+    format!(
+        r#"
+        <div style="font-family: Arial, sans-serif; color: #333;">
+            <h2>Redefinição de Senha</h2>
+            <p>Para redefinir sua senha, por favor clique no botão abaixo:</p>
+            <p style="margin: 20px 0;">
+                <a href="{}" style="background-color: #4CAF50; color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px; font-weight: bold;">
+                    Redefinir Minha Senha
                 </a>
             </p>
             <p>Se o botão não funcionar, copie e cole o link abaixo no seu navegador:</p>

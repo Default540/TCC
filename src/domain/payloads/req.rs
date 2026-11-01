@@ -61,6 +61,23 @@ pub struct ClientRegisterRequest {
 }
 
 #[derive(Deserialize, Validate)]
+pub struct ResetMailPasswordRequest {
+    #[validate(custom(function = "validate_email"))]
+    pub email: String,
+}
+
+#[derive(Deserialize, Validate)]
+pub struct ResetPasswordRequest {
+    #[validate(custom(function = "validate_password"))]
+    pub new_password: String,
+}
+
+#[derive(Deserialize)]
+pub struct ResetPasswordQuery {
+    pub token: String,
+}
+
+#[derive(Deserialize, Validate)]
 pub struct UpdateRequest {
     #[validate(length(min = 2, max = 200, message = "Nome inválido"))]
     pub name: Option<String>,
