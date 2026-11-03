@@ -1,9 +1,8 @@
-#docker compose -f db/docker-compose-example.yml --env-file .env.example up -d
 services:
 
   postgres-saas:
     image: postgres:17-alpine
-    container_name: api_crypto_postgres_example
+    container_name: api_crypto_postgres
     environment:
       POSTGRES_USER: ${DB_USER}
       POSTGRES_PASSWORD: ${DB_PASSWORD}
@@ -11,7 +10,7 @@ services:
     ports:
       - "${DB_PORT:-5432}:5432"
     volumes:
-      - postgres_example_data:/var/lib/postgresql/data
+      - postgres_data:/var/lib/postgresql/data
     networks:
       - saas-network
     restart: unless-stopped
@@ -23,9 +22,7 @@ services:
 
   redis-saas:
     image: redis:7.2-alpine
-    container_name: api_crypto_redis_example
-    env_file:
-      - ../.env.example
+    container_name: api_crypto_redis
     command: >
       redis-server
       --appendonly yes
@@ -35,7 +32,7 @@ services:
     environment:
       - NODE_ENV=${APP_ENV}
     volumes:
-      - redis_example_data:/data
+      - redis_data:/data
     restart: always
     healthcheck:
       test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD}", "ping"]
@@ -46,9 +43,9 @@ services:
       - saas-network
 
 volumes:
-  postgres_example_data:
+  postgres_data:
     driver: local
-  redis_example_data:
+  redis_data:
     driver: local
 
 networks:

@@ -1,16 +1,12 @@
-# docker compose --env-file .env.example -f docker-compose-example.yml up
-
 services:
   api:
     build:
       context: .
-      dockerfile: Dockerfile.example
-    container_name: api_crypto_example
+      dockerfile: Dockerfile
+    container_name: api_crypto
     restart: unless-stopped
     ports:
       - "${PORT}:${PORT}"
-    env_file:
-      - .env.example
     environment:
       DATABASE_URL: ${DOCKER_DATABASE_URL}
       REDIS_URL: ${DOCKER_REDIS_URL}

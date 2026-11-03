@@ -41,7 +41,6 @@ fn init_mail() {
 }
 
 fn load_config() -> AppConfig {
-    dotenvy::dotenv().ok();
 
     AppConfig {
         cert: env::var("CERT_PATH").expect("Erro ao encontrar a url do certificado"),
@@ -91,6 +90,9 @@ async fn init(app: Router, config: &AppConfig) {
 
 #[tokio::main]
 async fn main() {
+    
+    dotenvy::dotenv().ok();
+
     init_tracing();
     init_crypto();
     init_mail();
