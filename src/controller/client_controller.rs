@@ -2,7 +2,7 @@ use crate::{
     AppState,
     domain::{
         payloads::{
-            req::{self, ResetPasswordQuery},
+            req,
             res::ApiResponse,
         },
         services::client_service,
@@ -102,10 +102,9 @@ pub async fn send_reset_password(
 
 pub async fn reset_password(
     State(state): State<AppState>,
-    Query(query): Query<ResetPasswordQuery>,
     Json(payload): Json<req::ResetPasswordRequest>,
 ) -> impl IntoResponse {
-    match client_service::reset_password(payload, query, state).await {
+    match client_service::reset_password(payload, state).await {
         Ok(message) => ApiResponse::Success {
             status: StatusCode::OK,
             message,

@@ -175,7 +175,7 @@ pub async fn resend_mail(client_id: String, state: AppState) -> Result<String, S
     }
 
     let active_token =
-        match client_repository::find_activation_token_by_id(state.cache.clone(), &client_id)
+        match client_repository::find_activation_token(state.cache.clone(), &client_id)
             .await?
         {
             Some(token) => token,
@@ -204,46 +204,47 @@ pub async fn send_reset_password(
 ) -> Result<String, ServiceError> {
     validation_error(&payload)?;
 
-    let client: ClientModel =
-        client_repository::find_by_email(state.cache.clone(), &state.connection, &payload.email)
-            .await?
-            .ok_or(ServiceError::invalid_credentials())?
-            .into();
+    let client: Option<ClientModel> = client_repository::find_by_email(state.cache.clone(), &state.connection, &payload.email)
+        .await?
+        .map(Into::into);
 
-    if client.status == ClientStatus::DISABLED {
-        return Err(ServiceError::unauthorized_access());
+    if let Some(client) = client {
+
+        if client.status == ClientStatus::ACTIVE {
+
+            let reset_token = Uuid::new_v4().to_string();
+
+            client_repository::save_reset_token(state.cache.clone(), &reset_token, &client.id).await?;
+
+            if let Err(e) = mail::send_mail(
+                client.email.clone(),
+                "Redefinição de senha".to_string(),
+                mail::reset_password_body(reset_token),
+            )
+            .await
+            {
+                tracing::error!(
+                    client_id = %client.id,
+                    error = ?e,
+                    "Falha ao enviar e-mail de redefinição de senha"
+                );
+            }
+
+        }
+        
     }
 
-    let reset_token = Uuid::new_v4().to_string();
-
-    client_repository::save_reset_token(state.cache.clone(), &reset_token, &client.id).await?;
-
-    if let Err(e) = mail::send_mail(
-        client.email.clone(),
-        "Redefinição de senha".to_string(),
-        mail::reset_password_body(mail::reset_password_link(reset_token)),
-    )
-    .await
-    {
-        tracing::error!(
-            client_id = %client.id,
-            error = ?e,
-            "Falha ao enviar e-mail de redefinição de senha"
-        );
-    }
-
-    Ok(format!("Token de redefinição de senha enviado."))
+    Ok("O e-mail de redefinição de senha foi enviado.".to_string())
 }
 
 pub async fn reset_password(
     payload: req::ResetPasswordRequest,
-    query: req::ResetPasswordQuery,
     state: AppState,
 ) -> Result<String, ServiceError> {
     validation_error(&payload)?;
 
     let client_id =
-        client_repository::find_id_and_consume_reset_token(state.cache.clone(), &query.token)
+        client_repository::find_id_and_consume_reset_token(state.cache.clone(), &payload.token)
             .await?
             .ok_or(ServiceError::invalid_credentials())?;
 
@@ -319,7 +320,7 @@ pub async fn active(
     state: AppState,
 ) -> Result<String, ServiceError> {
     let client_id =
-        client_repository::find_id_and_consume_active_token(state.cache.clone(), &params.token)
+        client_repository::find_id_and_consume_activation_token(state.cache.clone(), &params.token)
             .await?
             .ok_or(ServiceError::invalid_credentials())?;
 

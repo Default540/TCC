@@ -53,7 +53,7 @@ async fn test_active_success() {
             .expect("Falha ao executar a consulta do id no banco")
             .expect("Cliente não encontrado para o CNPJ informado");
 
-    let activation_token = client_repository::find_activation_token_by_id(state.cache, &client_id)
+    let activation_token = client_repository::find_activation_token(state.cache, &client_id)
         .await
         .expect("Falha ao buscar token de ativação")
         .expect("Token de ativação não encontrado no Redis");

@@ -68,13 +68,9 @@ pub struct ResetMailPasswordRequest {
 
 #[derive(Deserialize, Validate)]
 pub struct ResetPasswordRequest {
+    pub token: String,
     #[validate(custom(function = "validate_password"))]
     pub new_password: String,
-}
-
-#[derive(Deserialize)]
-pub struct ResetPasswordQuery {
-    pub token: String,
 }
 
 #[derive(Deserialize, Validate)]

@@ -13,7 +13,7 @@ use crate::{
     utils::cripto::{public_key_from_vec, secret_key_from_vec},
 };
 
-const MAX_FREE_REQUESTS: u8 = 10;
+const MAX_FREE_REQUESTS: u64 = 10;
 
 pub async fn generate_quantum_password_crypto(
     user_id: &str,

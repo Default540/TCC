@@ -200,7 +200,7 @@ pub async fn create_actived_account(
             .expect("Id do cliente não encontrado")
             .expect("Id do cliente não encontrado");
 
-    let active_token = client_repository::find_activation_token_by_id(state.cache, &client_id)
+    let active_token = client_repository::find_activation_token(state.cache, &client_id)
         .await
         .expect("Não foi possivel encontrar o token")
         .expect("Não foi possivel encontrar o token");
