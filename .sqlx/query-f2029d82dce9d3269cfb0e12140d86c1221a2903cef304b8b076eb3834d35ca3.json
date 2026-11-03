@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        UPDATE client_abort\n        SET closed_at = $1\n        WHERE id = (\n            SELECT id FROM client_abort\n            WHERE client_id = $2 AND closed_at IS NULL\n            ORDER BY abort_at DESC\n            LIMIT 1\n        )\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Timestamptz",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "f2029d82dce9d3269cfb0e12140d86c1221a2903cef304b8b076eb3834d35ca3"
+}

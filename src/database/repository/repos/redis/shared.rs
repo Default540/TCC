@@ -29,13 +29,13 @@ pub async fn refresh_ttl_many(
     if keys.is_empty() {
         return Ok(());
     }
- 
+
     let mut pipe = redis::pipe();
     for key in keys {
         pipe.cmd("EXPIRE").arg(key).arg(ttl);
     }
     let _: () = pipe.query_async(&mut connection).await?;
- 
+
     Ok(())
 }
 
@@ -43,7 +43,12 @@ pub async fn get_opt(mut c: MultiplexedConnection, key: &str) -> Result<Option<S
     Ok(c.get(key).await?)
 }
 
-pub async fn set_ttl(mut c: MultiplexedConnection, key: &str, val: &str, ttl: u64) -> Result<(), RepoError> {
+pub async fn set_ttl(
+    mut c: MultiplexedConnection,
+    key: &str,
+    val: &str,
+    ttl: u64,
+) -> Result<(), RepoError> {
     let _: () = c.set_ex(key, val, ttl).await?;
     Ok(())
 }
@@ -56,7 +61,6 @@ pub async fn del(mut c: MultiplexedConnection, key: &str) -> Result<(), RepoErro
 pub async fn get_del(mut c: MultiplexedConnection, key: &str) -> Result<Option<String>, RepoError> {
     Ok(redis::cmd("GETDEL").arg(key).query_async(&mut c).await?)
 }
-
 
 pub async fn save_token_pair(
     c: MultiplexedConnection,
@@ -73,8 +77,10 @@ pub async fn save_token_pair(
     let mut conn = c;
     redis::pipe()
         .atomic()
-        .set_ex(token_key(token), client_id, ttl).ignore()
-        .set_ex(&by_client_key, token, ttl).ignore()
+        .set_ex(token_key(token), client_id, ttl)
+        .ignore()
+        .set_ex(&by_client_key, token, ttl)
+        .ignore()
         .query_async::<()>(&mut conn)
         .await?;
     Ok(())

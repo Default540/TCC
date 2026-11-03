@@ -4,13 +4,13 @@ use sqlx::PgPool;
 
 use crate::{
     database::repository::{
-        entities::client_subscription_entity::Subscription as SubscriptionEntity,
+        entities::subscription_entity::Subscription as SubscriptionEntity,
         repos::{
-            error::RepoError, postgres::client_subscription as client_subscription_postgres,
-            redis::client_subscription as client_subscription_redis,
+            error::RepoError, postgres::subscription as client_subscription_postgres,
+            redis::subscription as client_subscription_redis,
         },
     },
-    domain::models::client_subscription_model::Subscription as SubscriptionModel,
+    domain::models::subscription_model::Subscription as SubscriptionModel,
 };
 
 pub async fn find_by_client_id(

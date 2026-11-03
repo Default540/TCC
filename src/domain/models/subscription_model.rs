@@ -1,4 +1,4 @@
-use crate::database::repository::entities::client_subscription_entity::Subscription as SubscriptionEntity;
+use crate::database::repository::entities::subscription_entity::Subscription as SubscriptionEntity;
 use chrono::{DateTime, Utc};
 
 #[derive(Debug, Clone)]

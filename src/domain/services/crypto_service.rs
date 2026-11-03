@@ -2,7 +2,7 @@ use crate::{
     AppState,
     database::repository::{client_repository, subscription_repository},
     domain::{
-        models::{client_model::Client, client_subscription_model::Subscription},
+        models::{client_model::Client, subscription_model::Subscription},
         payloads::req,
         services::{
             error::ServiceError,

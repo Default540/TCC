@@ -8,7 +8,7 @@ use crate::{
 };
 
 #[derive(sqlx::Type, Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
-#[sqlx(type_name = "text")]
+#[sqlx(type_name = "client_status")]
 pub enum ClientStatus {
     #[sqlx(rename = "ACTIVE")]
     ACTIVE,

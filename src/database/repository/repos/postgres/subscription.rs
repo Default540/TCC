@@ -1,9 +1,8 @@
 use crate::{
     database::repository::{
-        entities::client_subscription_entity::Subscription as SubscriptionEntity,
-        repos::error::RepoError,
+        entities::subscription_entity::Subscription as SubscriptionEntity, repos::error::RepoError,
     },
-    domain::models::client_subscription_model::Subscription as SubscriptionModel,
+    domain::models::subscription_model::Subscription as SubscriptionModel,
 };
 use chrono::{DateTime, Utc};
 use sqlx::postgres::PgPool;
@@ -20,7 +19,7 @@ pub async fn find_by_client_id(
             starts_at,
             expires_at,
             created_at
-        FROM client_subscription
+        FROM subscription
         WHERE client_id = $1
         "#,
         client_id
@@ -43,7 +42,7 @@ pub async fn find_only_active_by_client_id(
             starts_at,
             expires_at,
             created_at
-        FROM client_subscription
+        FROM subscription
         WHERE client_id = $1 AND expires_at > Now()
         "#,
         client_id
@@ -61,7 +60,7 @@ pub async fn find_datetime_by_client_id(
     let result = sqlx::query_scalar!(
         r#"
         SELECT expires_at
-        FROM client_subscription
+        FROM subscription
         WHERE client_id = $1
         LIMIT 1
         "#,
@@ -76,7 +75,7 @@ pub async fn find_datetime_by_client_id(
 pub async fn save(db: &PgPool, subscription: SubscriptionModel) -> Result<(), RepoError> {
     sqlx::query!(
         r#"
-        INSERT INTO client_subscription (client_id, starts_at, expires_at)
+        INSERT INTO subscription (client_id, starts_at, expires_at)
         VALUES ($1, $2, $3)
         "#,
         subscription.client_id,
@@ -96,7 +95,7 @@ pub async fn update_expires_at_by_client_id(
 ) -> Result<(), RepoError> {
     sqlx::query!(
         r#"
-        UPDATE client_subscription
+        UPDATE subscription
         SET expires_at = $1
         WHERE client_id = $2
         "#,

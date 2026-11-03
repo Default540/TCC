@@ -5,7 +5,7 @@ use crate::{
         },
         repos::{
             error::RepoError, postgres::client as client_postgres, redis::client as client_redis,
-            redis::client_subscription as client_subscription_redis,
+            redis::subscription as client_subscription_redis,
         },
     },
     domain::models::{
@@ -178,7 +178,7 @@ pub async fn update(
 ) -> Result<(), RepoError> {
     client_postgres::update(db, client).await?;
     if let Err(e) = client_redis::save(cache, &client).await {
-      tracing::warn!(error = ?e, "Falha ao gravar o cliente no cache");
+        tracing::warn!(error = ?e, "Falha ao gravar o cliente no cache");
     }
     Ok(())
 }

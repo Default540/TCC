@@ -83,7 +83,17 @@
       {
         "ordinal": 7,
         "name": "status!: ClientStatus",
-        "type_info": "Varchar",
+        "type_info": {
+          "Custom": {
+            "name": "client_status",
+            "kind": {
+              "Enum": [
+                "ACTIVE",
+                "DISABLED"
+              ]
+            }
+          }
+        },
         "origin": {
           "Table": {
             "table": "clients",

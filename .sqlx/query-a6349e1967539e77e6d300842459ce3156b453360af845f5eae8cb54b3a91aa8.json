@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n        SELECT expires_at\n        FROM client_subscription\n        WHERE client_id = $1\n        LIMIT 1\n        ",
+  "query": "\n        SELECT expires_at\n        FROM subscription\n        WHERE client_id = $1\n        LIMIT 1\n        ",
   "describe": {
     "columns": [
       {
@@ -9,7 +9,7 @@
         "type_info": "Timestamptz",
         "origin": {
           "Table": {
-            "table": "client_subscription",
+            "table": "subscription",
             "name": "expires_at"
           }
         }
@@ -24,5 +24,5 @@
       false
     ]
   },
-  "hash": "8647743e77dd61376bfca4a1fa765e7276cdc6c35471edfa70749522445d2129"
+  "hash": "a6349e1967539e77e6d300842459ce3156b453360af845f5eae8cb54b3a91aa8"
 }

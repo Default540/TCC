@@ -5,10 +5,10 @@ use crate::domain::payloads::{
     },
     validations::{
         client::{validate_cnpj, validate_email, validate_keys, validate_login, validate_password},
-        client_subscription::{
+        crypt::validate_hex,
+        subscription::{
             client_extend_subscription_datetime_validator, client_subscription_datetime_validator,
         },
-        crypt::validate_hex,
     },
 };
 use chrono::{DateTime, Utc};

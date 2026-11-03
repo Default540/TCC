@@ -1,10 +1,7 @@
 use crate::{
     AppState,
     domain::{
-        payloads::{
-            req,
-            res::ApiResponse,
-        },
+        payloads::{req, res::ApiResponse},
         services::client_service,
     },
 };

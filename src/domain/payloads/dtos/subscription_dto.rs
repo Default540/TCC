@@ -1,4 +1,4 @@
-use crate::domain::models::client_subscription_model::Subscription as SubscriptionModel;
+use crate::domain::models::subscription_model::Subscription as SubscriptionModel;
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 

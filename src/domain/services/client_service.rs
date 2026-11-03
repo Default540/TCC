@@ -8,12 +8,11 @@ use crate::{
         models::{
             client_abort_model::Abort,
             client_model::{Client as ClientModel, ClientStatus},
-            client_subscription_model::Subscription as SubscriptionModel,
+            subscription_model::Subscription as SubscriptionModel,
         },
         payloads::{
             dtos::{
-                client_dto::Client as ClientDto,
-                client_subscription_dto::Subscription as SubscriptionDto,
+                client_dto::Client as ClientDto, subscription_dto::Subscription as SubscriptionDto,
             },
             req,
         },
@@ -175,9 +174,7 @@ pub async fn resend_mail(client_id: String, state: AppState) -> Result<String, S
     }
 
     let active_token =
-        match client_repository::find_activation_token(state.cache.clone(), &client_id)
-            .await?
-        {
+        match client_repository::find_activation_token(state.cache.clone(), &client_id).await? {
             Some(token) => token,
             None => {
                 let token = Uuid::new_v4().to_string();
@@ -204,17 +201,17 @@ pub async fn send_reset_password(
 ) -> Result<String, ServiceError> {
     validation_error(&payload)?;
 
-    let client: Option<ClientModel> = client_repository::find_by_email(state.cache.clone(), &state.connection, &payload.email)
-        .await?
-        .map(Into::into);
+    let client: Option<ClientModel> =
+        client_repository::find_by_email(state.cache.clone(), &state.connection, &payload.email)
+            .await?
+            .map(Into::into);
 
     if let Some(client) = client {
-
         if client.status == ClientStatus::ACTIVE {
-
             let reset_token = Uuid::new_v4().to_string();
 
-            client_repository::save_reset_token(state.cache.clone(), &reset_token, &client.id).await?;
+            client_repository::save_reset_token(state.cache.clone(), &reset_token, &client.id)
+                .await?;
 
             if let Err(e) = mail::send_mail(
                 client.email.clone(),
@@ -229,9 +226,7 @@ pub async fn send_reset_password(
                     "Falha ao enviar e-mail de redefinição de senha"
                 );
             }
-
         }
-        
     }
 
     Ok("O e-mail de redefinição de senha foi enviado.".to_string())

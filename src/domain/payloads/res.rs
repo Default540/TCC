@@ -1,5 +1,5 @@
 use crate::domain::{
-    payloads::dtos::{client_dto::Client, client_subscription_dto::Subscription},
+    payloads::dtos::{client_dto::Client, subscription_dto::Subscription},
     services::error::ServiceError,
 };
 use axum::{

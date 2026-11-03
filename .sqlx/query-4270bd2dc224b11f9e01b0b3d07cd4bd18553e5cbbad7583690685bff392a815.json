@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n        SELECT\n            client_id,\n            starts_at,\n            expires_at,\n            created_at\n        FROM client_subscription\n        WHERE client_id = $1\n        ",
+  "query": "\n        SELECT\n            client_id,\n            starts_at,\n            expires_at,\n            created_at\n        FROM subscription\n        WHERE client_id = $1\n        ",
   "describe": {
     "columns": [
       {
@@ -9,7 +9,7 @@
         "type_info": "Varchar",
         "origin": {
           "Table": {
-            "table": "client_subscription",
+            "table": "subscription",
             "name": "client_id"
           }
         }
@@ -20,7 +20,7 @@
         "type_info": "Timestamptz",
         "origin": {
           "Table": {
-            "table": "client_subscription",
+            "table": "subscription",
             "name": "starts_at"
           }
         }
@@ -31,7 +31,7 @@
         "type_info": "Timestamptz",
         "origin": {
           "Table": {
-            "table": "client_subscription",
+            "table": "subscription",
             "name": "expires_at"
           }
         }
@@ -42,7 +42,7 @@
         "type_info": "Timestamptz",
         "origin": {
           "Table": {
-            "table": "client_subscription",
+            "table": "subscription",
             "name": "created_at"
           }
         }
@@ -60,5 +60,5 @@
       false
     ]
   },
-  "hash": "123db711eb85a1018bdd800823ee077fb5f49be4a51bfb9e89e4f5d6f736027b"
+  "hash": "4270bd2dc224b11f9e01b0b3d07cd4bd18553e5cbbad7583690685bff392a815"
 }

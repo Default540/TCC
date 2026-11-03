@@ -173,27 +173,20 @@ pub async fn close_last_abort(
 ) -> Result<(), RepoError> {
     sqlx::query!(
         r#"
-        WITH target_abort AS (
-            SELECT a.client_id, a.abort_at
-            FROM client_abort a
-            JOIN clients c ON c.id = a.client_id
-            WHERE c.id = $2 AND a.closed_at IS NULL
-            ORDER BY a.abort_at DESC
-            LIMIT 1
-        )
         UPDATE client_abort
         SET closed_at = $1
-        FROM target_abort
-        WHERE client_abort.client_id = target_abort.client_id
-          AND client_abort.abort_at = target_abort.abort_at
-          AND client_abort.closed_at IS NULL
+        WHERE id = (
+            SELECT id FROM client_abort
+            WHERE client_id = $2 AND closed_at IS NULL
+            ORDER BY abort_at DESC
+            LIMIT 1
+        )
         "#,
         closed_at,
         client_id
     )
     .execute(db)
     .await?;
-
     Ok(())
 }
 

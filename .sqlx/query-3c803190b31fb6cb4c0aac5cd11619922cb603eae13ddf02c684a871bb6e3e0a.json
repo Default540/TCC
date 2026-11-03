@@ -12,7 +12,17 @@
         "Text",
         "Bytea",
         "Bytea",
-        "Varchar"
+        {
+          "Custom": {
+            "name": "client_status",
+            "kind": {
+              "Enum": [
+                "ACTIVE",
+                "DISABLED"
+              ]
+            }
+          }
+        }
       ]
     },
     "nullable": []

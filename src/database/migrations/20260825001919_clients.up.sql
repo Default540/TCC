@@ -8,7 +8,7 @@ CREATE TABLE IF NOT EXISTS clients (
     email VARCHAR(255) NOT NULL UNIQUE,
     public_key BYTEA NOT NULL,
     secret_key BYTEA NOT NULL,
-    status VARCHAR(50) NOT NULL DEFAULT client_status('DISABLED'),
+    status client_status NOT NULL DEFAULT client_status('DISABLED'),
     created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CHECK (LENGTH(cnpj) = 14)
 );
