@@ -12,6 +12,8 @@ RUST_IMAGE="rust:1.96-slim"                            # mesma versão do Docker
 
 echo "=== 1. Configurando arquivos de ambiente e Docker ==="
 [ -f db/docker-compose.yml ] || cp db/docker-compose-example.yml db/docker-compose.yml
+[ -f docker-compose.yml ] || cp docker-compose-example.yml docker-compose.yml
+[ -f Dockerfile ] || cp Dockerfile.example Dockerfile
 
 echo "=== 2. Subindo o banco de dados e o Redis ==="
 docker compose -f db/docker-compose.yml --env-file .env up -d --wait --remove-orphans
