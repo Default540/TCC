@@ -1,6 +1,3 @@
-# ── sqlx-cli ─────────────────────────────────────────────────────────────────
-# Usado apenas pelo init.sh para aplicar as migrations ANTES do build, já que
-# o build é "online": as macros do sqlx validam as queries contra um banco real.
 FROM rust:1-slim-bookworm AS sqlx-cli
 RUN apt-get update && apt-get install -y --no-install-recommends pkg-config libssl-dev \
     && rm -rf /var/lib/apt/lists/* \
@@ -16,7 +13,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 COPY .cargo ./.cargo
 COPY Cargo.toml Cargo.lock ./
 
-# Camada de cache das dependências (não depende do banco nem do código)
 RUN mkdir -p src/bin \
     && echo "fn main() {}" > src/main.rs \
     && echo "fn main() {}" > src/bin/generate_keys.rs \
@@ -25,8 +21,6 @@ RUN mkdir -p src/bin \
 
 COPY src ./src
 
-# Modo online: precisa alcançar o banco (já migrado) durante o build.
-# Use `docker build --network host` (ou `build.network: host` no compose).
 ARG DATABASE_URL
 RUN touch src/main.rs \
     && SQLX_OFFLINE=false DATABASE_URL="${DATABASE_URL}" \

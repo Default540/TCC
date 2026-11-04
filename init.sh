@@ -38,10 +38,17 @@ for f in mlkem_public_key mlkem_secret_key mldsa_public_key mldsa_secret_key; do
 done
 
 if [ "$present" -eq 0 ]; then
+    # O generate_keys grava sempre em /keys (caminho fixo no código).
     docker run --rm --user "$(id -u):$(id -g)" \
-        -e QSHIELD_SKIP_WAIT=1 -e QSHIELD_KEYS_DIR=/keys \
         -v "$(cd "$KEYS_DIR" && pwd):/keys" \
         "$IMAGE" generate_keys
+
+    for f in mlkem_public_key mlkem_secret_key mldsa_public_key mldsa_secret_key; do
+        if [ ! -f "$KEYS_DIR/$f.bin" ]; then
+            echo "ERRO: $f.bin não foi gerado em $KEYS_DIR (o generate_keys gravou em outro lugar?)." >&2
+            exit 1
+        fi
+    done
     chmod 600 "$KEYS_DIR"/*.bin
     echo "-> Chaves geradas em $KEYS_DIR/ (faça backup offline)"
 elif [ "$present" -eq 4 ]; then
@@ -56,4 +63,12 @@ fi
 [ -f "$KEYS_DIR/mail_password.txt" ] || printf 'mailpit' > "$KEYS_DIR/mail_password.txt"
 
 echo "=== 6. Subindo a API ==="
-docker compose up
+if ! docker compose up -d --wait; then
+    echo "ERRO: a stack não ficou saudável. Últimas linhas do log da API:" >&2
+    docker compose logs --tail=50 api >&2
+    exit 1
+fi
+
+echo "API: https://localhost:${PORT} | Mailpit: http://localhost:8025"
+echo "=== Logs da API (Ctrl+C só para de acompanhar; os containers continuam rodando) ==="
+docker compose logs -f api

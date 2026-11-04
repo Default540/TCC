@@ -1,5 +1,3 @@
-# Stack completa: Postgres + Redis + Mailpit + API.
-# Uso recomendado: ./init.sh  (aplica migrations, compila a imagem e gera as chaves)
 services:
   postgres-saas:
     image: postgres:17-alpine
@@ -56,7 +54,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-      network: host            # build online: alcança o Postgres em localhost
+      network: host
       args:
         DATABASE_URL: ${DATABASE_URL}
     container_name: api_crypto
@@ -69,7 +67,7 @@ services:
     ports:
       - "${PORT}:${PORT}"
     env_file: .env
-    environment:               # sobrescreve os valores "locais" do .env
+    environment:
       DATABASE_URL: ${DOCKER_DATABASE_URL}
       REDIS_URL: ${DOCKER_REDIS_URL}
       MLDSA_SECRET_KEY_PATH: /run/secrets/mldsa_secret_key
