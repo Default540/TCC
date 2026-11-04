@@ -1,13 +1,75 @@
+# Stack completa: Postgres + Redis + Mailpit + API.
+# Uso recomendado: ./init.sh  (aplica migrations, compila a imagem e gera as chaves)
 services:
+  postgres-saas:
+    image: postgres:17-alpine
+    container_name: api_crypto_postgres
+    environment:
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: ${DB_NAME}
+    ports:
+      - "${DB_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - saas-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER} -d ${DB_NAME}"]
+      interval: 3s
+      timeout: 3s
+      retries: 5
+
+  redis-saas:
+    image: redis:7.2-alpine
+    container_name: api_crypto_redis
+    command: >
+      redis-server
+      --appendonly yes
+      --requirepass ${REDIS_PASSWORD}
+    ports:
+      - "${REDIS_PORT}:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - saas-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD}", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  mailpit:
+    image: axllent/mailpit
+    container_name: mailpit
+    ports:
+      - "8025:8025"
+      - "1025:1025"
+    networks:
+      - saas-network
+    restart: unless-stopped
+
   api:
+    image: api_crypto:local
     build:
       context: .
       dockerfile: Dockerfile
+      network: host            # build online: alcança o Postgres em localhost
+      args:
+        DATABASE_URL: ${DATABASE_URL}
     container_name: api_crypto
     restart: unless-stopped
+    depends_on:
+      postgres-saas:
+        condition: service_healthy
+      redis-saas:
+        condition: service_healthy
     ports:
       - "${PORT}:${PORT}"
-    environment:
+    env_file: .env
+    environment:               # sobrescreve os valores "locais" do .env
       DATABASE_URL: ${DOCKER_DATABASE_URL}
       REDIS_URL: ${DOCKER_REDIS_URL}
       MLDSA_SECRET_KEY_PATH: /run/secrets/mldsa_secret_key
@@ -22,30 +84,26 @@ services:
       - mlkem_public_key
       - mail_password
     volumes:
-      - .:/app
+      - ./src/security/certificate:/app/src/security/certificate:ro
     networks:
       - saas-network
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
-  mailpit:
-    image: axllent/mailpit
-    container_name: mailpit
-    ports:
-      - "8025:8025"
-      - "1025:1025"
-    restart: always
 
 secrets:
   mldsa_secret_key:
-    file: ./src/security/keys/mldsa_secret_key.bin
+    file: ${SECRETS_DIR:-./src/security/keys}/mldsa_secret_key.bin
   mldsa_public_key:
-    file: ./src/security/keys/mldsa_public_key.bin
+    file: ${SECRETS_DIR:-./src/security/keys}/mldsa_public_key.bin
   mlkem_secret_key:
-    file: ./src/security/keys/mlkem_secret_key.bin
+    file: ${SECRETS_DIR:-./src/security/keys}/mlkem_secret_key.bin
   mlkem_public_key:
-    file: ./src/security/keys/mlkem_public_key.bin
+    file: ${SECRETS_DIR:-./src/security/keys}/mlkem_public_key.bin
   mail_password:
-    file: ./src/security/keys/mail_password.txt
+    file: ${SECRETS_DIR:-./src/security/keys}/mail_password.txt
+
+volumes:
+  postgres_data:
+  redis_data:
+
 networks:
   saas-network:
-    external: true
+    driver: bridge

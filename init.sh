@@ -1,42 +1,59 @@
-#!/bin/bash
-set -e
+#!/usr/bin/env bash
+# Configuração inicial + subida da stack (build ONLINE, sem .sqlx).
+set -euo pipefail
+cd "$(dirname "$0")"
 
 if [ ! -f .env ]; then
-    echo "=== Aviso: .env não encontrado. Copiando de .env.example ==="
+    echo "=== Aviso: .env não encontrado. Copiando de .env.example (revise as senhas) ==="
     cp .env.example .env
 fi
 set -a; source .env; set +a
 
-PG_CONTAINER="${PG_CONTAINER:-api_crypto_postgres}"   # container_name do seu db/docker-compose.yml
-RUST_IMAGE="rust:1.96-slim"                            # mesma versão do Dockerfile do projeto
+KEYS_DIR="${SECRETS_DIR:-./src/security/keys}"
+export SECRETS_DIR="$KEYS_DIR"
+IMAGE="api_crypto:local"
+CLI_IMAGE="api_sqlx_cli:local"
 
-echo "=== 1. Configurando arquivos de ambiente e Docker ==="
-[ -f db/docker-compose.yml ] || cp db/docker-compose-example.yml db/docker-compose.yml
+echo "=== 1. Arquivos de ambiente e Docker ==="
 [ -f docker-compose.yml ] || cp docker-compose-example.yml docker-compose.yml
-[ -f Dockerfile ] || cp Dockerfile.example Dockerfile
+[ -f Dockerfile ]         || cp Dockerfile.example Dockerfile
 
-echo "=== 2. Subindo o banco de dados e o Redis ==="
-docker compose -f db/docker-compose.yml --env-file .env up -d --wait --remove-orphans
+echo "=== 2. Subindo Postgres, Redis e Mailpit ==="
+docker compose up -d --wait postgres-saas redis-saas mailpit
 
-echo "=== 3. Migrations e chaves criptográficas (compilação com o banco online) ==="
-docker run --rm -v "$(pwd)":/app -w /app \
-  -v api_cargo_registry:/usr/local/cargo/registry \
-  -v api_cargo_target:/app/target \
-  --network "container:${PG_CONTAINER}" \
-  -e DATABASE_URL="postgresql://${DB_USER}:${DB_PASSWORD}@localhost:5432/${DB_NAME}" \
-  -e SQLX_OFFLINE=false \
-  -e QSHIELD_SKIP_WAIT=1 \
-  "$RUST_IMAGE" sh -c "
-    apt-get update &&
-    apt-get install -y --no-install-recommends pkg-config libssl-dev cmake clang libclang-dev gcc g++ make &&
-    cargo install sqlx-cli --no-default-features --features postgres &&
-    sqlx migrate run --source src/database/migrations &&
-    cargo run --bin generate_keys"
+echo "=== 3. Aplicando migrations (o build online precisa do schema pronto) ==="
+docker build --target sqlx-cli -t "$CLI_IMAGE" .
+docker run --rm --network host \
+    -v "$(pwd)/src/database/migrations:/migrations:ro" \
+    "$CLI_IMAGE" sqlx migrate run --source /migrations --database-url "$DATABASE_URL"
 
-if [ -d "./src/security/keys" ]; then
-    sudo chown -R "$USER":"$USER" ./src/security/keys || true
+echo "=== 4. Compilando a imagem da API (queries validadas contra o banco) ==="
+docker build --network host --build-arg DATABASE_URL="$DATABASE_URL" -t "$IMAGE" .
+
+echo "=== 5. Chaves criptográficas (só gera se não existirem) ==="
+mkdir -p "$KEYS_DIR"
+present=0
+for f in mlkem_public_key mlkem_secret_key mldsa_public_key mldsa_secret_key; do
+    if [ -f "$KEYS_DIR/$f.bin" ]; then present=$((present + 1)); fi
+done
+
+if [ "$present" -eq 0 ]; then
+    docker run --rm --user "$(id -u):$(id -g)" \
+        -e QSHIELD_SKIP_WAIT=1 -e QSHIELD_KEYS_DIR=/keys \
+        -v "$(cd "$KEYS_DIR" && pwd):/keys" \
+        "$IMAGE" generate_keys
+    chmod 600 "$KEYS_DIR"/*.bin
+    echo "-> Chaves geradas em $KEYS_DIR/ (faça backup offline)"
+elif [ "$present" -eq 4 ]; then
+    echo "-> Chaves já existem, mantidas."
+else
+    echo "ERRO: conjunto de chaves incompleto em $KEYS_DIR." >&2
+    echo "Restaure o backup; gerar de novo invalidaria as chaves existentes." >&2
+    exit 1
 fi
-echo "-> Chaves geradas em ./src/security/keys/"
 
-echo "=== 4. Construindo e subindo a API ==="
-docker compose --env-file .env up --build
+# O mailpit não valida a senha; o app só exige que o arquivo exista.
+[ -f "$KEYS_DIR/mail_password.txt" ] || printf 'mailpit' > "$KEYS_DIR/mail_password.txt"
+
+echo "=== 6. Subindo a API ==="
+docker compose up

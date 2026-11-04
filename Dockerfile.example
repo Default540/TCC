@@ -1,22 +1,41 @@
-FROM rust:1-slim
+# ── sqlx-cli ─────────────────────────────────────────────────────────────────
+# Usado apenas pelo init.sh para aplicar as migrations ANTES do build, já que
+# o build é "online": as macros do sqlx validam as queries contra um banco real.
+FROM rust:1-slim-bookworm AS sqlx-cli
+RUN apt-get update && apt-get install -y --no-install-recommends pkg-config libssl-dev \
+    && rm -rf /var/lib/apt/lists/* \
+    && cargo install sqlx-cli --locked --no-default-features --features postgres,rustls
 
+# ── BUILD ────────────────────────────────────────────────────────────────────
+FROM rust:1-slim-bookworm AS builder
 WORKDIR /app
-
 RUN apt-get update && apt-get install -y --no-install-recommends \
     pkg-config libssl-dev cmake clang libclang-dev gcc g++ make \
     && rm -rf /var/lib/apt/lists/*
 
-RUN cargo install sqlx-cli --no-default-features --features postgres
-
 COPY .cargo ./.cargo
 COPY Cargo.toml Cargo.lock ./
 
-# cache das dependências, usando um esqueleto sem consultas sqlx
-RUN mkdir -p src/bin && \
-    echo "fn main() {}" > src/main.rs && \
-    echo "fn main() {}" > src/bin/generate_keys.rs && \
-    cargo build --release && \
-    rm -rf src
+# Camada de cache das dependências (não depende do banco nem do código)
+RUN mkdir -p src/bin \
+    && echo "fn main() {}" > src/main.rs \
+    && echo "fn main() {}" > src/bin/generate_keys.rs \
+    && cargo build --release \
+    && rm -rf src
 
-# o código vem do volume .:/app do compose; as migrations rodam antes de compilar
-CMD ["sh", "-c", "cargo migrate && cargo run --release"]
+COPY src ./src
+
+# Modo online: precisa alcançar o banco (já migrado) durante o build.
+# Use `docker build --network host` (ou `build.network: host` no compose).
+ARG DATABASE_URL
+RUN touch src/main.rs \
+    && SQLX_OFFLINE=false DATABASE_URL="${DATABASE_URL}" \
+    cargo build --release --bin tcc --bin generate_keys
+
+# ── RUNTIME ──────────────────────────────────────────────────────────────────
+FROM debian:bookworm-slim
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates libssl3 \
+    && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+COPY --from=builder /app/target/release/tcc /app/target/release/generate_keys /usr/local/bin/
+CMD ["tcc"]
