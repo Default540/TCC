@@ -16,8 +16,8 @@ fn main() {
     println!("📁 Salvando chaves em: {}/", keys_dir);
 
     // Chaves KEM (Kyber1024)
-    let kem_ctx = oqs::kem::Kem::new(oqs::kem::Algorithm::MlKem1024)
-        .expect("Falha ao inicializar Kyber1024");
+    let kem_ctx =
+        oqs::kem::Kem::new(oqs::kem::Algorithm::MlKem1024).expect("Falha ao inicializar Kyber1024");
     let (kem_pk, kem_sk) = kem_ctx.keypair().expect("Falha ao gerar par de chaves KEM");
 
     let mut file = std::fs::File::create(format!("{}/mlkem_public_key.bin", keys_dir))
@@ -31,8 +31,8 @@ fn main() {
         .expect("Falha ao escrever chave privada KEM");
 
     // Chaves DSA (ML-DSA-65)
-    let sig_ctx = oqs::sig::Sig::new(oqs::sig::Algorithm::MlDsa65)
-        .expect("Falha ao inicializar ML-DSA-65");
+    let sig_ctx =
+        oqs::sig::Sig::new(oqs::sig::Algorithm::MlDsa65).expect("Falha ao inicializar ML-DSA-65");
     let (sig_pk, sig_sk) = sig_ctx.keypair().expect("Falha ao gerar par de chaves DSA");
 
     let mut file = std::fs::File::create(format!("{}/mldsa_public_key.bin", keys_dir))
