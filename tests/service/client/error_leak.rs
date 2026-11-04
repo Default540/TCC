@@ -8,7 +8,6 @@ use tcc::{
     },
 };
 #[tokio::test]
-//#[ignore = "Fault-injection: precisa de Redis real + Postgres inacessível de propósito. Rode com `cargo test -- --ignored`."]
 async fn test_register_leaks_internal_db_error_today() {
     dotenvy::from_filename(".env.dev").ok();
 

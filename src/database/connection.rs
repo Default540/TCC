@@ -14,6 +14,11 @@ pub async fn connection(server: &str) -> Result<Pool<Postgres>, Error> {
     Ok(connection)
 }
 
+pub async fn run_migrations(pool: &Pool<Postgres>) -> Result<(), Error> {
+    sqlx::migrate!("./src/database/migrations").run(pool).await?;
+    Ok(())
+}
+
 pub async fn cache_connection(server: &str) -> RedisResult<MultiplexedConnection> {
     let client = redis::Client::open(server)?;
     let connection = client.get_multiplexed_async_connection().await?;

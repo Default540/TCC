@@ -1,6 +1,5 @@
 use tcc::{
-    utils::{cripto, jwt, mail},
-    *,
+    database::connection::run_migrations, utils::{cripto, jwt, mail}, *,
 };
 
 use axum::Router;
@@ -55,6 +54,9 @@ async fn build_state(config: &AppConfig) -> AppState {
     let db_pool = connection(&config.database_url)
         .await
         .expect("Não foi possivel conectar ao banco de dados");
+
+    run_migrations(&db_pool).await
+        .expect("Falha ao executar as migrações do banco de dados");
 
     let redis_conn = cache_connection(&config.redis_url)
         .await

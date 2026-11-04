@@ -26,12 +26,17 @@ fn start_server() -> (String, AppState) {
             let cache_url = std::env::var("REDIS_URL").expect("REDIS_URL");
             let database_url = std::env::var("DATABASE_URL").expect("DATABASE_URL");
 
-            let cache = tcc::database::connection::cache_connection(&cache_url)
-                .await
-                .expect("Redis");
             let connection = tcc::database::connection::connection(&database_url)
                 .await
                 .expect("Postgres");
+
+            tcc::database::connection::run_migrations(&connection)
+                .await
+                .expect("Falha ao executar as migrações do banco de dados");
+
+            let cache = tcc::database::connection::cache_connection(&cache_url)
+                .await
+                .expect("Redis");
 
             let state = AppState { cache, connection };
             let app = tcc::routes::routespaths::create(state.clone()).with_state(state.clone());
