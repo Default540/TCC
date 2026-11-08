@@ -8,7 +8,7 @@ use std::{env, net::SocketAddr};
 
 use crate::{
     database::connection::{cache_connection, connection},
-    routes::routespaths::create,
+    routes::routes::create,
 };
 
 struct AppConfig {

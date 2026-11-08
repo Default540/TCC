@@ -1,2 +1,2 @@
 pub mod middlewares;
-pub mod routespaths;
+pub mod routes;

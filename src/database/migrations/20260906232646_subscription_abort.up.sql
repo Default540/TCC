@@ -1,4 +1,4 @@
-CREATE TABLE IF NOT EXISTS client_abort (
+CREATE TABLE IF NOT EXISTS subscription_abort (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     client_id VARCHAR(255) NOT NULL
         REFERENCES clients(id) ON DELETE CASCADE,

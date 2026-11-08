@@ -6,7 +6,7 @@ use crate::{
     database::repository::*,
     domain::{
         models::{
-            client_abort_model::Abort,
+            subscription_abort_model::Abort,
             client_model::{Client as ClientModel, ClientStatus},
             subscription_model::Subscription as SubscriptionModel,
         },

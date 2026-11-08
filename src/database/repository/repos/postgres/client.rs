@@ -1,12 +1,12 @@
 use crate::{
     database::repository::{
         entities::{
-            client_abort_entity::Abort as AbortEntity, client_entity::Client as ClientEntity,
+            subscription_abort_entity::Abort as AbortEntity, client_entity::Client as ClientEntity,
         },
         repos::error::RepoError,
     },
     domain::models::{
-        client_abort_model::Abort as AbortModel,
+        subscription_abort_model::Abort as AbortModel,
         client_model::{Client as ClientModel, ClientStatus},
     },
 };
@@ -117,7 +117,7 @@ pub async fn find_latest_abort(
             abort_at, 
             closed_at, 
             created_at
-        FROM client_abort
+        FROM subscription_abort
         WHERE client_id = $1
         ORDER BY abort_at DESC
         LIMIT 1
@@ -154,7 +154,7 @@ pub async fn save(db: &PgPool, client: ClientModel) -> Result<(), RepoError> {
 pub async fn save_abort(db: &PgPool, abort: AbortModel) -> Result<(), RepoError> {
     sqlx::query!(
         r#"
-        INSERT INTO client_abort (client_id, abort_at)
+        INSERT INTO subscription_abort (client_id, abort_at)
         VALUES ($1, $2)
         "#,
         abort.client_id,
@@ -173,10 +173,10 @@ pub async fn close_last_abort(
 ) -> Result<(), RepoError> {
     sqlx::query!(
         r#"
-        UPDATE client_abort
+        UPDATE subscription_abort
         SET closed_at = $1
         WHERE id = (
-            SELECT id FROM client_abort
+            SELECT id FROM subscription_abort
             WHERE client_id = $2 AND closed_at IS NULL
             ORDER BY abort_at DESC
             LIMIT 1

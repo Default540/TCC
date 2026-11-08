@@ -1,4 +1,4 @@
-use crate::database::repository::entities::client_abort_entity::Abort as AbortEntity;
+use crate::database::repository::entities::subscription_abort_entity::Abort as AbortEntity;
 use chrono::{DateTime, Utc};
 
 pub struct Abort {

@@ -1,7 +1,7 @@
 use crate::{
     database::repository::{
         entities::{
-            client_abort_entity::Abort as AbortEntity, client_entity::Client as ClientEntity,
+            subscription_abort_entity::Abort as AbortEntity, client_entity::Client as ClientEntity,
         },
         repos::{
             error::RepoError, postgres::client as client_postgres, redis::client as client_redis,
@@ -9,7 +9,7 @@ use crate::{
         },
     },
     domain::models::{
-        client_abort_model::Abort as AbortModel, client_model::Client as ClientModel,
+        subscription_abort_model::Abort as AbortModel, client_model::Client as ClientModel,
     },
 };
 use chrono::Utc;
