@@ -64,6 +64,9 @@ services:
         condition: service_healthy
       redis-saas:
         condition: service_healthy
+      mailpit:
+        condition: service_started
+
     ports:
       - "${PORT}:${PORT}"
     env_file: .env

@@ -79,7 +79,7 @@ pub async fn send_mail(to: String, subject: String, body: String) -> Result<(), 
         .body(body)?;
 
     let mailer: AsyncSmtpTransport<Tokio1Executor> = if config.service == "mailpit" {
-        AsyncSmtpTransport::<Tokio1Executor>::builder_dangerous("host.docker.internal")
+        AsyncSmtpTransport::<Tokio1Executor>::builder_dangerous("mailpit")
             .port(1025)
             .build()
     } else {

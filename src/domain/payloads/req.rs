@@ -105,7 +105,7 @@ pub struct ExtendSubscriptionRequest {
 #[derive(Deserialize, Validate)]
 #[validate(schema(function = "client_subscription_datetime_validator"))]
 pub struct SubscriptionRegisterRequest {
-    pub starts_at: DateTime<Utc>,
+    pub starts_at: Option<DateTime<Utc>>,
     pub expires_at: DateTime<Utc>,
 }
 

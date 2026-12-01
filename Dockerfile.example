@@ -11,6 +11,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 COPY .cargo ./.cargo
+RUN if [ -f .cargo/config.toml ]; then \
+      sed -i 's|LIBCLANG_PATH = .*|LIBCLANG_PATH = "/usr/lib/llvm-14/lib"|g' .cargo/config.toml; \
+    fi
+
 COPY Cargo.toml Cargo.lock ./
 
 RUN mkdir -p src/bin \

@@ -19,9 +19,14 @@ pub async fn register(
         .await?
         .ok_or(ServiceError::invalid_credentials())?;
 
+    let starts_at = match payload.starts_at {
+        Some(date) => date,
+        None => chrono::Utc::now(),
+    };
+
     let subscription = SubscriptionModel {
         client_id,
-        starts_at: payload.starts_at,
+        starts_at: starts_at,
         expires_at: payload.expires_at,
     };
 
