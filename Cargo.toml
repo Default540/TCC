@@ -8,6 +8,8 @@ default-run = "tcc"
 name = "generate_keys"
 path = "src/bin/generate_keys.rs"
 
+[env]
+LIBCLANG_PATH = "/usr/lib/llvm19/lib"
 
 [dev-dependencies]
 reqwest = { version = "0.13.4", features = ["json"] }
