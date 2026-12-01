@@ -6,3 +6,6 @@ migrate-add = "sqlx migrate add --source src/database/migrations"
 db-prepare  = "sqlx prepare"
 migrate = "sqlx migrate run --source src/database/migrations"
 tests = "test -- --nocapture"
+
+[env]
+LIBCLANG_PATH = "/usr/lib/llvm19/lib"

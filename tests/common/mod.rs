@@ -39,7 +39,7 @@ fn start_server() -> (String, AppState) {
                 .expect("Redis");
 
             let state = AppState { cache, connection };
-            let app = tcc::routes::routespaths::create(state.clone()).with_state(state.clone());
+            let app = tcc::routes::routes::create(state.clone()).with_state(state.clone());
 
             let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
             let url = format!("http://{}", listener.local_addr().unwrap());
